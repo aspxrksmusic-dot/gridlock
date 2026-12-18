@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#090B10" />
+<title>GRIDLOCK — Real-Life GPS Manhunt</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+  :root {
+    --bg: #090B10;
+    --panel: #111520;
+    --panel-2: #181E2E;
+    --border: #262F45;
+    --text: #F1F5F9;
+    --muted: #94A3B8;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --blue: #38BDF8;
+    --green: #10B981;
+    --purple: #A855F7;
+    --radius: 12px;
+  }
+  body.daylight {
+    --bg: #F1F5F9;
+    --panel: #FFFFFF;
+    --panel-2: #E2E8F0;
+    --border: #CBD5E1;
+    --text: #0F172A;
+    --muted: #475569;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; width: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 14px; overflow: hidden;
+  }
+  button, input, select { font-family: inherit; color: inherit; }
+  .screen { display: none; height: 100%; width: 100%; flex-direction: column; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  /* COMMON UI */
+  .scroll-y { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 12px;
+  }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 11px 14px; border-radius: 10px; font-weight: 700; font-size: 13.5px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-full { width: 100%; }
+  .btn-amber { background: var(--amber); border-color: var(--amber); color: #090B10; }
+  .btn-red { background: var(--red); border-color: var(--red); color: #FFF; }
+  .btn-blue { background: var(--blue); border-color: var(--blue); color: #090B10; }
+  .btn-green { background: var(--green); border-color: var(--green); color: #06281E; }
+  .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
+  .btn-ghost { background: transparent; }
+
+  .input, .select {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; font-size: 14px; outline: none;
+  }
+  .input:focus, .select:focus { border-color: var(--amber); }
+  label.lbl {
+    display: block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.7px; color: var(--muted); margin-bottom: 5px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+  }
+  .pill-red { background: rgba(239,68,68,0.18); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.4); }
+  .pill-blue { background: rgba(56,189,248,0.18); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.4); }
+  .pill-amber { background: rgba(245,158,11,0.18); color: #FCD34D; border: 1px solid rgba(245,158,11,0.4); }
+  .pill-green { background: rgba(16,185,129,0.18); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.4); }
+  body.daylight .pill-red { color: #B91C1C; }
+  body.daylight .pill-blue { color: #0369A1; }
+  body.daylight .pill-amber { color: #B45309; }
+  body.daylight .pill-green { color: #047857; }
+
+  /* TOP BAR */
+  .topbar {
+    height: 52px; background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .logo-badge {
+    background: linear-gradient(135deg, #F59E0B, #EA580C); color: #090B10;
+    font-weight: 900; font-size: 13px; letter-spacing: 1.5px; padding: 5px 9px; border-radius: 7px;
+  }
+
+  /* HOME SCREEN */
+  .hero {
+    text-align: center; padding: 22px 12px 14px;
+  }
+  .hero h1 { font-size: 28px; font-weight: 900; letter-spacing: 2px; margin-top: 8px; }
+  .hero p { color: var(--muted); font-size: 13px; margin-top: 5px; line-height: 1.45; }
+
+  /* SETUP MAP */
+  #setupMap {
+    width: 100%; height: 320px; border-radius: 10px; border: 1px solid var(--border);
+    background: #0D111A; z-index: 1;
+  }
+  .tool-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;
+  }
+  .tool-btn {
+    padding: 8px 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
+    font-size: 11px; font-weight: 800; cursor: pointer; text-align: center; line-height: 1.25;
+  }
+  .tool-btn.active { border-color: var(--amber); background: rgba(245,158,11,0.18); color: var(--amber); }
+
+  /* GAME HUD & TABS */
+  .hud-strip {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .hud-timer {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 17px; font-weight: 900; letter-spacing: 1px; color: var(--amber);
+  }
+  .game-body { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .tab-pane { display: none; flex: 1; height: 100%; width: 100%; overflow: hidden; flex-direction: column; }
+  .tab-pane.active { display: flex; }
+
+  #gameMap { flex: 1; width: 100%; height: 100%; background: #0D111A; z-index: 1; }
+  .map-floating-top {
+    position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 6px;
+  }
+  .map-floating-top > * { pointer-events: auto; }
+  .map-pill {
+    background: rgba(15, 19, 30, 0.9); color: #FFF; border: 1px solid rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  .map-floating-bottom {
+    position: absolute; bottom: 14px; left: 10px; right: 10px; z-index: 500;
+    display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; gap: 8px;
+  }
+  .map-floating-bottom > * { pointer-events: auto; }
+  .fab-col { display: flex; flex-direction: column; gap: 7px; }
+  .fab {
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(15, 19, 30, 0.92); color: #FFF; font-size: 17px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+
+  .bottom-nav {
+    height: 60px; background: var(--panel); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
+  }
+  .nav-btn {
+    border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+  }
+  .nav-btn .ic { font-size: 18px; }
+  .nav-btn.active { color: var(--amber); }
+
+  /* CUSTOM LEAFLET MARKERS */
+  .p-marker-wrap { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); }
+  .p-dot {
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #FFF; box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    border: 2.5px solid #FFF;
+  }
+  .p-dot.red { background: #EF4444; border-radius: 50%; }
+  .p-dot.blue { background: #0284C7; border-radius: 5px; transform: rotate(45deg); }
+  .p-dot.blue span { transform: rotate(-45deg); display: block; }
+  .p-dot.jailed { background: #D97706; border-radius: 50%; border-color: #FEF3C7; }
+  .p-dot.flipped { box-shadow: 0 0 0 3px #F59E0B, 0 2px 10px rgba(0,0,0,0.7); }
+  .p-dot.sos { background: #DC2626; border-radius: 50%; animation: pulseSos 0.8s infinite; }
+  .p-dot.me { box-shadow: 0 0 0 3px #10B981, 0 2px 12px rgba(0,0,0,0.8); }
+  .p-label {
+    margin-top: 3px; background: rgba(9,11,16,0.88); color: #FFF; padding: 1px 6px;
+    border-radius: 4px; font-size: 10px; font-weight: 800; white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  @keyframes pulseSos {
+    0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.9); }
+    70% { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
+    100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+  }
+
+  /* DARK MAP FILTER (only in dark mode) */
+  body:not(.daylight) .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+  }
+
+  /* CATCH CODE DISPLAY */
+  .otp-box {
+    text-align: center; background: var(--panel-2); border: 2px dashed var(--amber);
+    border-radius: 12px; padding: 16px; margin: 8px 0 12px;
+  }
+  .otp-digits {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 38px; font-weight: 900; letter-spacing: 10px; color: var(--amber);
+  }
+
+  /* SOS HOLD BUTTON */
+  .sos-btn {
+    position: relative; overflow: hidden; background: rgba(239,68,68,0.16);
+    border: 2px solid var(--red); color: #FCA5A5; padding: 13px; border-radius: 12px;
+    width: 100%; font-weight: 900; font-size: 14px; cursor: pointer; user-select: none;
+  }
+  .sos-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: rgba(239,68,68,0.55); transition: width 0.05s linear; pointer-events: none;
+  }
+
+  /* MODALS */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 999;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto; padding: 18px;
+  }
+
+  .toast {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+    background: #111827; color: #FFF; border: 1px solid var(--amber); padding: 9px 15px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 700; z-index: 1200;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; }
+
+  .alert-banner {
+    background: #DC2626; color: #FFF; padding: 8px 12px; font-weight: 800; font-size: 12.5px;
+    text-align: center; display: none; flex-shrink: 0;
+  }
+  .alert-banner.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- ==================== SCREEN 1: HOME ==================== -->
+<div id="scr-home" class="screen active">
+  <div class="topbar">
+    <div class="row"><span class="logo-badge">GRIDLOCK</span><span style="font-size:11px;color:var(--muted);font-weight:700;">v1.0 REAL GPS</span></div>
+    <div class="row">
+      <button class="btn btn-sm" onclick="toggleTheme()" id="themeBtnHome">☀️ Daylight</button>
+      <button class="btn btn-sm" onclick="openFirebaseModal()">⚙️ Server</button>
+    </div>
+  </div>
+
+  <div class="scroll-y" style="max-width:520px; width:100%; margin:0 auto;">
+    <div class="hero">
+      <span id="serverStatusPill" class="pill pill-amber">● LOCAL TEST MODE</span>
+      <h1>GRIDLOCK</h1>
+      <p>Real-life GPS Manhunt &amp; Team Tag for every phone browser. Host draws the circles on the real map — everyone's location pulses on the map together.</p>
+    </div>
+
+    <div class="card">
+      <label class="lbl">Your Player Name</label>
+      <input id="homeName" class="input" placeholder="e.g. Alok, Rohan, Kabir..." maxlength="16" style="margin-bottom:12px;" />
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <button class="btn btn-amber btn-full" onclick="openHostSetup()">🎯 Host a Match</button>
+        <button class="btn btn-blue btn-full" onclick="focusJoinBox()">🔗 Join Room</button>
+      </div>
+
+      <div id="joinBox" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <label class="lbl">4-Letter Room Code</label>
+        <div class="row">
+          <input id="joinCodeInput" class="input" placeholder="e.g. K7M2" maxlength="6" style="text-transform:uppercase; font-weight:800; letter-spacing:2px;" />
+          <button class="btn btn-green" onclick="joinExistingRoom()">Join</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="reconnectCard" style="display:none; border-color:var(--green);">
+      <div style="font-weight:800; margin-bottom:6px; color:var(--green);">⚡ Active Session Found</div>
+      <div id="reconnectInfo" style="font-size:12.5px; color:var(--muted); margin-bottom:10px;"></div>
+      <div class="row">
+        <button class="btn btn-green btn-full" onclick="attemptReconnect()">Rejoin Match</button>
+        <button class="btn btn-sm" onclick="clearSavedSession()">Discard</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800; margin-bottom:6px;">How Real Multiplayer Works</div>
+      <div style="font-size:12.5px; color:var(--muted); line-height:1.55;">
+        • <b>Zero App Store Issues:</b> Opens in Chrome or Safari on any Android or iPhone.<br/>
+        • <b>Host Map Control:</b> Host taps the real map to set the Play Circle, Final Shrink Point, Jail &amp; No-Go zones.<br/>
+        • <b>Everyone on Map:</b> All players' positions update on the map every 5 min (or custom interval).<br/>
+        • <b>No Server Yet?</b> You can still click <b>Host a Match</b> right now to test the real GPS map + virtual friends locally!
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN 2: HOST MAP & RULES SETUP ==================== -->
+<div id="scr-setup" class="screen">
+  <div class="topbar">
+    <button class="btn btn-sm" onclick="showScreen('scr-home')">← Back</button>
+    <strong style="font-size:13.5px;">HOST ZONE &amp; MATCH SETUP</strong>
+    <button class="btn btn-sm btn-green" onclick="locateSetupMap()">📍 My GPS</button>
+  </div>
+
+  <div class="scroll-y" style="max-width:640px; width:100%; margin:0 auto;">
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <input id="placeSearchInput" class="input" placeholder="Search town, park, or ground (e.g. Polytechnic Ground)..." />
+        <button class="btn btn-sm btn-amber" onclick="searchPlaceOnSetupMap()">Search</button>
+      </div>
+
+      <label class="lbl">Tap a tool, then tap anywhere on the map to place it:</label>
+      <div class="tool-bar">
+        <button class="tool-btn active" id="tool-play" onclick="setSetupTool('play')">🟢 Play<br/>Circle</button>
+        <button class="tool-btn" id="tool-final" onclick="setSetupTool('final')">🎯 Final<br/>Point</button>
+        <button class="tool-btn" id="tool-jail" onclick="setSetupTool('jail')">🔒 Jail<br/>Zone</button>
+        <button class="tool-btn" id="tool-nogo" onclick="setSetupTool('nogo')">⛔ Add<br/>No-Go</button>
+      </div>
+
+      <div id="setupMap"></div>
+
+      <div style="margin-top:10px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+          <label class="lbl" style="margin:0;">Play Zone Radius</label>
+          <strong id="radiusValLabel" style="color:var(--amber);">500 m</strong>
+        </div>
+        <input id="setupRadiusSlider" type="range" min="150" max="3000" step="50" value="500" style="width:100%; accent-color:var(--amber);" oninput="updateSetupRadius(this.value)" />
+      </div>
+
+      <div id="nogoListRow" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="lbl">Game Mode</label>
+          <select id="cfgMode" class="select">
+            <option value="dual">Dual Hunt (Red vs Blue)</option>
+            <option value="classic">Classic Manhunt (Red Hunts Blue)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Ping / Reveal Interval</label>
+          <select id="cfgPingInterval" class="select">
+            <option value="300" selected>Every 5 Minutes</option>
+            <option value="180">Every 3 Minutes</option>
+            <option value="120">Every 2 Minutes</option>
+            <option value="60">Every 1 Minute</option>
+            <option value="20">Every 20 Sec (Fast Test)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="lbl">Map Visibility Rule</label>
+          <select id="cfgVisibility" class="select">
+            <option value="pulse_all" selected>Show ALL on Every Pulse</option>
+            <option value="live_all">Live Continuous (All Visible)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Location Pin Style</label>
+          <select id="cfgPinStyle" class="select">
+            <option value="exact" selected>Exact Pin on Map</option>
+            <option value="fuzzy">Fuzzy ~60m Circle</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="lbl">Match Duration</label>
+          <select id="cfgDuration" class="select">
+            <option value="30">30 Minutes</option>
+            <option value="45">45 Minutes</option>
+            <option value="60" selected>60 Minutes</option>
+            <option value="90">90 Minutes</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Head Start Time</label>
+          <select id="cfgHeadStart" class="select">
+            <option value="0">No Head Start (Instant)</option>
+            <option value="120">2 Minutes</option>
+            <option value="300" selected>5 Minutes</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="lbl">Catch Rule</label>
+          <select id="cfgCatchRule" class="select">
+            <option value="choice" selected>2 Options: Jail OR Team Flip</option>
+            <option value="jail_only">Jailbreak Only</option>
+            <option value="flip_only">Team Flip Only</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Max Team Flips / Team</label>
+          <select id="cfgMaxFlips" class="select">
+            <option value="1">1 Flip Max</option>
+            <option value="2" selected>2 Flips Max</option>
+            <option value="3">3 Flips Max</option>
+            <option value="99">Unlimited</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-amber btn-full" style="padding:14px; font-size:15px;" onclick="createHostedRoom()">🚀 Create Room &amp; Open Lobby</button>
+  </div>
+</div>
+
+<!-- ==================== SCREEN 3: LOBBY ==================== -->
+<div id="scr-lobby" class="screen">
+  <div class="topbar">
+    <button class="btn btn-sm" onclick="leaveRoomConfirm()">Leave</button>
+    <strong id="lobbyHeaderCode" style="letter-spacing:2px; color:var(--amber);">ROOM ----</strong>
+    <button class="btn btn-sm btn-green" onclick="copyInviteLink()">📤 Invite</button>
+  </div>
+
+  <div class="scroll-y" style="max-width:560px; width:100%; margin:0 auto;">
+    <div class="card" style="text-align:center;">
+      <div style="font-size:11px; color:var(--muted); font-weight:800; letter-spacing:1px;">SHARE ROOM CODE OR LINK WITH FRIENDS</div>
+      <div id="lobbyBigCode" style="font-family:monospace; font-size:36px; font-weight:900; letter-spacing:8px; color:var(--amber); margin:6px 0;">----</div>
+      <div id="lobbySummaryText" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
+      <div class="row" style="justify-content:center;">
+        <button class="btn btn-sm btn-blue" onclick="switchMyTeam('blue')">Join Blue ◆</button>
+        <button class="btn btn-sm btn-red" onclick="switchMyTeam('red')">Join Red ●</button>
+        <button class="btn btn-sm" id="btnAutoBalance" onclick="autoBalanceTeams()" style="display:none;">⚖️ Balance</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="border-top:3px solid var(--red);">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong style="color:var(--red);">TEAM RED ●</strong>
+          <span id="redCountBadge" class="pill pill-red">0</span>
+        </div>
+        <div id="lobbyRedList"></div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--blue);">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong style="color:var(--blue);">TEAM BLUE ◆</strong>
+          <span id="blueCountBadge" class="pill pill-blue">0</span>
+        </div>
+        <div id="lobbyBlueList"></div>
+      </div>
+    </div>
+
+    <div id="hostLobbyControls" class="card" style="display:none;">
+      <div style="font-weight:800; margin-bottom:8px;">Host Controls</div>
+      <div class="row" style="margin-bottom:8px;">
+        <button class="btn btn-sm btn-full" onclick="addTestBotPlayer()">+ Add Test Bot (Local Test)</button>
+        <button class="btn btn-sm btn-full" onclick="openSetupToEditZone()">🗺️ Edit Circle</button>
+      </div>
+      <button class="btn btn-amber btn-full" style="padding:13px; font-size:15px;" onclick="hostStartMatch()">▶ START MATCH</button>
+    </div>
+
+    <div id="guestLobbyWait" class="card" style="display:none; text-align:center; color:var(--muted);">
+      Waiting for Host to start the match... Make sure Location (GPS) permission is enabled.
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN 4: LIVE GAME ==================== -->
+<div id="scr-game" class="screen">
+  <div id="sosBanner" class="alert-banner">🚨 SOS ALERT</div>
+
+  <div class="hud-strip">
+    <div>
+      <div class="row" style="gap:6px;">
+        <span id="hudPhaseBadge" class="pill pill-green">ACTIVE</span>
+        <span id="hudMyTeamBadge" class="pill pill-red">RED</span>
+      </div>
+      <div id="hudGpsStatus" style="font-size:10.5px; color:var(--muted); margin-top:3px;">GPS: Acquiring...</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:9.5px; color:var(--muted); font-weight:800; letter-spacing:0.6px;" id="hudTimerLabel">NEXT PULSE</div>
+      <div id="hudCountdown" class="hud-timer">05:00</div>
+    </div>
+    <div class="row" style="gap:5px;">
+      <button class="btn btn-sm" onclick="toggleTheme()" title="Daylight Mode">☀️</button>
+      <button class="btn btn-sm btn-amber" id="hostDrawerBtn" style="display:none;" onclick="openHostDrawer()">Host</button>
+    </div>
+  </div>
+
+  <div class="game-body">
+    <!-- TAB 1: REAL STREET MAP -->
+    <div id="pane-map" class="tab-pane active">
+      <div class="map-floating-top">
+        <div class="map-pill" id="mapScorePill">🔴 0 · 🔵 0</div>
+        <div class="map-pill" id="mapZonePill">Zone: 500m</div>
+      </div>
+
+      <div id="gameMap"></div>
+
+      <div class="map-floating-bottom">
+        <button class="btn btn-amber" style="border-radius:999px; box-shadow:0 4px 16px rgba(0,0,0,0.5);" onclick="manualSendPing()">📡 Ping Now</button>
+        <div class="fab-col">
+          <button class="fab" onclick="fitAllOnGameMap()" title="Show Everyone & Circle">🎯</button>
+          <button class="fab" onclick="centerOnMeGameMap()" title="Center on My GPS">📍</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TEXT RADAR (LOW-DATA COMPASS + QUICK SIGNALS) -->
+    <div id="pane-radar" class="tab-pane">
+      <div class="scroll-y">
+        <div class="card">
+          <label class="lbl">1-Tap Team Quick Signal (No Typing Needed)</label>
+          <div class="grid-2">
+            <button class="btn btn-sm" onclick="sendQuickSignal('👀 Spotted Enemy near me!')">👀 Spotted Enemy</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🔓 Heading to Jail to rescue!')">🔓 Heading to Jail</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🏃 Chasing target!')">🏃 Chasing</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🤫 Holding / Hiding')">🤫 Hiding</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <strong>All Players Radar (Distance &amp; Bearing)</strong>
+            <span style="font-size:11px; color:var(--muted);">Works on slow 4G</span>
+          </div>
+          <div id="textRadarList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: CATCH & JAILBREAK -->
+    <div id="pane-catch" class="tab-pane">
+      <div class="scroll-y">
+        <div class="card" id="myCodeCard">
+          <label class="lbl" id="myCodeLabel">Your Private 4-Digit Catch Code</label>
+          <div class="otp-box">
+            <div class="otp-digits" id="myCatchCodeDisplay">----</div>
+            <div id="myCodeHint" style="font-size:11.5px; color:var(--muted); margin-top:4px;">Only give this to an enemy who physically tags you.</div>
+          </div>
+          <div id="immunityNotice" style="display:none; text-align:center; color:var(--green); font-weight:800; font-size:12.5px;"></div>
+        </div>
+
+        <div class="card">
+          <label class="lbl">Register a Catch (Enter Opponent's 4-Digit Code)</label>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="catchCodeInput" class="input" type="tel" maxlength="4" placeholder="4-digit code" style="font-family:monospace; font-size:18px; font-weight:900; letter-spacing:4px; text-align:center;" />
+            <button class="btn btn-red" id="btnSubmitCatch" onclick="submitCatchCode()">TAG!</button>
+          </div>
+          <div id="catchLockoutMsg" style="font-size:11.5px; color:var(--red);"></div>
+        </div>
+
+        <div class="card">
+          <label class="lbl">Jailbreak Rescue (Enter Jailed Teammate's Rescue Code)</label>
+          <div class="row">
+            <input id="rescueCodeInput" class="input" type="tel" maxlength="4" placeholder="Rescue code" style="font-family:monospace; font-size:18px; font-weight:900; letter-spacing:4px; text-align:center;" />
+            <button class="btn btn-green" onclick="submitRescueCode()">FREE!</button>
+          </div>
+        </div>
+
+        <div class="card" id="botCheatCard" style="display:none;">
+          <label class="lbl">Local Test Mode — Bot Codes</label>
+          <div id="botCheatList" style="font-size:12px; color:var(--muted); line-height:1.6;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: FEED, SCORES & SOS -->
+    <div id="pane-feed" class="tab-pane">
+      <div class="scroll-y">
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="card" style="text-align:center; border-top:3px solid var(--red); margin:0;">
+            <div style="font-size:11px; color:var(--muted); font-weight:800;">TEAM RED</div>
+            <div id="scoreRedBig" style="font-size:28px; font-weight:900; color:var(--red);">0</div>
+            <div id="flipsRedLeft" style="font-size:11px; color:var(--muted);">Flips left: 2</div>
+          </div>
+          <div class="card" style="text-align:center; border-top:3px solid var(--blue); margin:0;">
+            <div style="font-size:11px; color:var(--muted); font-weight:800;">TEAM BLUE</div>
+            <div id="scoreBlueBig" style="font-size:28px; font-weight:900; color:var(--blue);">0</div>
+            <div id="flipsBlueLeft" style="font-size:11px; color:var(--muted);">Flips left: 2</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <label class="lbl">Emergency / Pause Safety Beacon</label>
+          <button class="sos-btn" id="sosHoldBtn"
+            onmousedown="startSosHold()" onmouseup="cancelSosHold()" onmouseleave="cancelSosHold()"
+            ontouchstart="startSosHold()" ontouchend="cancelSosHold()">
+            <div class="sos-fill" id="sosFill"></div>
+            <span style="position:relative; z-index:2;" id="sosBtnText">HOLD 1.5s FOR EMERGENCY SOS</span>
+          </button>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;">Immediately broadcasts your live GPS to ALL players &amp; pauses you out of play.</div>
+        </div>
+
+        <div class="card">
+          <label class="lbl">Live Match Feed</label>
+          <div id="feedLogList" style="font-size:12.5px; line-height:1.5;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" onclick="switchGameTab('map', this)"><span class="ic">🗺️</span>Map</button>
+    <button class="nav-btn" onclick="switchGameTab('radar', this)"><span class="ic">📡</span>Radar</button>
+    <button class="nav-btn" onclick="switchGameTab('catch', this)"><span class="ic">🔐</span>Catch / Jail</button>
+    <button class="nav-btn" onclick="switchGameTab('feed', this)"><span class="ic">📋</span>Feed / SOS</button>
+  </div>
+</div>
+
+<!-- ==================== MODAL: 2-OPTION CATCH DECISION ==================== -->
+<div id="catchChoiceModal" class="modal-bg">
+  <div class="modal-card">
+    <h3 style="margin-bottom:6px; color:var(--amber);">🎯 CATCH CONFIRMED!</h3>
+    <p id="catchChoiceDesc" style="font-size:13px; color:var(--muted); margin-bottom:14px;"></p>
+    <div class="grid-2">
+      <button class="btn btn-amber" style="flex-direction:column; padding:16px 10px;" onclick="resolveCatchDecision('jail')">
+        <span style="font-size:22px;">🔒</span>
+        <span>SEND TO JAIL</span>
+        <span style="font-size:10.5px; font-weight:600; opacity:0.85;">Teammates can rescue</span>
+      </button>
+      <button class="btn btn-blue" id="btnDecisionFlip" style="flex-direction:column; padding:16px 10px;" onclick="resolveCatchDecision('flip')">
+        <span style="font-size:22px;">🔄</span>
+        <span>TEAM FLIP</span>
+        <span style="font-size:10.5px; font-weight:600; opacity:0.85;" id="flipOptionSub">Recruit to your team</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: HOST LIVE CONTROLS ==================== -->
+<div id="hostDrawerModal" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <h3>🎯 Host Live Controls</h3>
+      <button class="btn btn-sm" onclick="closeModal('hostDrawerModal')">Close</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn btn-amber btn-full" onclick="hostForcePulseNow()">📡 Trigger Global Location Pulse Now</button>
+      <button class="btn btn-blue btn-full" onclick="hostShrinkZoneNext()">⭕ Shrink Play Zone to Next Stage</button>
+      <button class="btn btn-full" onclick="hostMoveCircleToMyGps()">📍 Move Play Circle to My Current GPS</button>
+      <button class="btn btn-full" id="btnHostPause" onclick="hostTogglePause()">⏸ Pause / Resume Match</button>
+      <button class="btn btn-red btn-full" onclick="hostEndMatch()">🏁 End Match &amp; Show Results</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: FIREBASE SERVER CONFIG ==================== -->
+<div id="firebaseModal" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <h3>⚙️ Multiplayer Server (Firebase)</h3>
+      <button class="btn btn-sm" onclick="closeModal('firebaseModal')">Close</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.45;">
+      Paste your free <b>Firebase Realtime Database</b> config JSON below to enable live cross-phone multiplayer. Leave empty to stay in Local Test Mode.
+    </p>
+    <textarea id="firebaseConfigInput" class="input" rows="7" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://YOUR-DB.firebasedatabase.app","projectId":"..."}' style="font-family:monospace; font-size:12px; margin-bottom:10px;"></textarea>
+    <div class="row">
+      <button class="btn btn-green btn-full" onclick="saveFirebaseConfig()">Save &amp; Connect</button>
+      <button class="btn btn-sm" onclick="clearFirebaseConfig()">Use Local Mode</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: MATCH ENDED ==================== -->
+<div id="matchEndModal" class="modal-bg">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:34px;">🏆</div>
+    <h2 id="endWinnerTitle" style="margin:6px 0; color:var(--amber);">MATCH OVER</h2>
+    <p id="endWinnerStats" style="font-size:13px; color:var(--muted); margin-bottom:14px;"></p>
+    <button class="btn btn-amber btn-full" onclick="closeModal('matchEndModal'); leaveRoomImmediate();">Back to Home</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// =========================================================================
+// PASTE YOUR FIREBASE CONFIG HERE ONCE BEFORE DEPLOYING TO NETLIFY/GITHUB!
+// Then your friends NEVER need to set up anything — just open link & play.
+// =========================================================================
+const BUILTIN_FIREBASE_CONFIG = {
+  "rules": {
+    "rooms": {
+      "$roomCode": {
+        ".read": "now < 1802735999000",
+        ".write": "now < 1802735999000",
+        "players": {
+          "$playerId": {
+            ".validate": "newData.hasChildren(['name', 'currentTeam'])"
+          }
+        }
+      }
+    }
+  }
+};
+/* Example:
+const BUILTIN_FIREBASE_CONFIG = {
+  apiKey: "AIza...",
+  authDomain: "gridlock-game.firebaseapp.com",
+  databaseURL: "https://gridlock-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "gridlock-game",
+  storageBucket: "gridlock-game.appspot.com",
+  messagingSenderId: "123456",
+  appId: "1:123456:web:abcdef"
+};
+*/
+
+const SESSION_KEY = "gridlock_v1_session";
+const FB_CFG_KEY = "gridlock_v1_fb_config";
+
+// State
+let db = null;
+let isFirebaseLive = false;
+let serverOffsetMs = 0;
+
+let myPlayerId = "p_" + Math.random().toString(36).slice(2, 9);
+let myRoomCode = null;
+let isHost = false;
+let roomData = null; // Live synced object (Firebase or local mirror)
+let roomListenerRef = null;
+
+// Real GPS State
+let myGps = { lat: null, lng: null, accuracy: null, updatedAt: 0 };
+let gpsWatchId = null;
+let wakeLockObj = null;
+
+// Setup Map State
+let setupMap = null;
+let setupTool = "play";
+let setupDraft = {
+  center: { lat: 20.5937, lng: 78.9629 },
+  radiusM: 500,
+  finalCenter: null,
+  jail: null,
+  nogoZones: []
+};
+let setupLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+
+// Game Map State
+let gameMap = null;
+let gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+let playerMarkers = {};
+let fuzzyCircles = {};
+let lastRenderedCycle = -1;
+let gameTickTimer = null;
+let botMoveTimer = null;
+
+// Catch Lockout & Pending Choice
+let wrongCatchAttempts = 0;
+let catchLockoutUntil = 0;
+let pendingCatchTargetId = null;
+
+// SOS Hold Timer
+let sosInterval = null;
+let sosProgress = 0;
+
+// ==================== INIT & FIREBASE ====================
+function initApp() {
+  initFirebaseIfConfigured();
+
+  // Check URL ?room=XXXX from WhatsApp invite link
+  const params = new URLSearchParams(window.location.search);
+  const urlRoom = params.get("room");
+  if (urlRoom) {
+    document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
+  }
+
+  // Saved name & session
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (saved && saved.name) document.getElementById("homeName").value = saved.name;
+    if (saved && saved.roomCode && saved.playerId) {
+      document.getElementById("reconnectCard").style.display = "block";
+      document.getElementById("reconnectInfo").textContent = `Room ${saved.roomCode} as ${saved.name} (${saved.isHost ? "Host" : "Player"})`;
+    }
+  } catch(e) {}
+}
+
+function getEffectiveFirebaseConfig() {
+  if (BUILTIN_FIREBASE_CONFIG && BUILTIN_FIREBASE_CONFIG.databaseURL) return BUILTIN_FIREBASE_CONFIG;
+  try {
+    const saved = JSON.parse(localStorage.getItem(FB_CFG_KEY) || "null");
+    if (saved && saved.databaseURL) return saved;
+  } catch(e) {}
+  return null;
+}
+
+function initFirebaseIfConfigured() {
+  const cfg = getEffectiveFirebaseConfig();
+  const pill = document.getElementById("serverStatusPill");
+  if (cfg && typeof firebase !== "undefined") {
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      db = firebase.database();
+      isFirebaseLive = true;
+      db.ref(".info/serverTimeOffset").on("value", snap => {
+        serverOffsetMs = snap.val() || 0;
+      });
+      pill.textContent = "● LIVE MULTIPLAYER CONNECTED";
+      pill.className = "pill pill-green";
+      return;
+    } catch(e) {
+      console.error("Firebase init failed:", e);
+    }
+  }
+  isFirebaseLive = false;
+  db = null;
+  pill.textContent = "● LOCAL TEST MODE (Tap Server to connect Firebase)";
+  pill.className = "pill pill-amber";
+}
+
+function nowServer() { return Date.now() + serverOffsetMs; }
+
+function openFirebaseModal() {
+  const cfg = getEffectiveFirebaseConfig();
+  document.getElementById("firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
+  document.getElementById("firebaseModal").classList.add("open");
+}
+
+function saveFirebaseConfig() {
+  const raw = document.getElementById("firebaseConfigInput").value.trim();
+  if (!raw) { clearFirebaseConfig(); return; }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.databaseURL) throw new Error("Missing databaseURL");
+    localStorage.setItem(FB_CFG_KEY, JSON.stringify(parsed));
+    closeModal("firebaseModal");
+    showToast("Saved! Reloading to connect...");
+    setTimeout(() => location.reload(), 600);
+  } catch(e) {
+    showToast("Invalid JSON — include databaseURL");
+  }
+}
+
+function clearFirebaseConfig() {
+  localStorage.removeItem(FB_CFG_KEY);
+  closeModal("firebaseModal");
+  showToast("Switched to Local Test Mode");
+  setTimeout(() => location.reload(), 500);
+}
+
+// ==================== UI HELPERS ====================
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+function toggleTheme() {
+  document.body.classList.toggle("daylight");
+  const isDay = document.body.classList.contains("daylight");
+  const b = document.getElementById("themeBtnHome");
+  if (b) b.textContent = isDay ? "🌙 Dark Mode" : "☀️ Daylight";
+}
+function focusJoinBox() { document.getElementById("joinCodeInput").focus(); }
+function randCode(len) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function randOtp() { return String(Math.floor(1000 + Math.random() * 9000)); }
+function playBeep(freq = 740, ms = 180) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.frequency.value = freq; g.gain.value = 0.08;
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, ms);
+  } catch(e) {}
+  try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch(e) {}
+}
+async function requestWakeLock() {
+  try {
+    if ("wakeLock" in navigator) wakeLockObj = await navigator.wakeLock.request("screen");
+  } catch(e) {}
+}
+
+// Haversine distance (m) & bearing
+function distMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000, toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function bearingCompass(lat1, lng1, lat2, lng2) {
+  const toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
+  const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1));
+  const brng = (toDeg(Math.atan2(y, x)) + 360) % 360;
+  const dirs = ["N","NE","E","SE","S","SW","W","NW"];
+  return dirs[Math.round(brng / 45) % 8];
+}
+function offsetLatLng(lat, lng, distM, deg) {
+  const rad = deg * Math.PI / 180;
+  const dLat = (distM * Math.cos(rad)) / 111320;
+  const dLng = (distM * Math.sin(rad)) / (111320 * Math.cos(lat * Math.PI / 180));
+  return { lat: lat + dLat, lng: lng + dLng };
+}
+
+// ==================== HOST MAP SETUP ====================
+function openHostSetup() {
+  const name = document.getElementById("homeName").value.trim();
+  if (!name) { showToast("Enter your player name first!"); document.getElementById("homeName").focus(); return; }
+  showScreen("scr-setup");
+  setTimeout(() => {
+    if (!setupMap) {
+      setupMap = L.map("setupMap", { zoomControl: true }).setView([setupDraft.center.lat, setupDraft.center.lng], 5);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: "© OpenStreetMap"
+      }).addTo(setupMap);
+      setupMap.on("click", onSetupMapTap);
+    } else {
+      setupMap.invalidateSize();
+    }
+    locateSetupMap(true);
+    drawSetupLayers();
+  }, 80);
+}
+
+function locateSetupMap(silent = false) {
+  if (!navigator.geolocation) {
+    if (!silent) showToast("Geolocation unavailable — tap map manually");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude, longitude, accuracy } = pos.coords;
+    myGps = { lat: latitude, lng: longitude, accuracy, updatedAt: nowServer() };
+    setupDraft.center = { lat: latitude, lng: longitude };
+    if (!setupDraft.finalCenter) setupDraft.finalCenter = { lat: latitude, lng: longitude };
+    if (!setupDraft.jail) setupDraft.jail = offsetLatLng(latitude, longitude, Math.min(120, setupDraft.radiusM * 0.3), 45);
+    if (setupMap) setupMap.setView([latitude, longitude], 15);
+    drawSetupLayers();
+    if (!silent) showToast("Centered play circle on your GPS!");
+  }, () => {
+    if (!silent) showToast("Allow GPS or search your town above");
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+async function searchPlaceOnSetupMap() {
+  const q = document.getElementById("placeSearchInput").value.trim();
+  if (!q) return;
+  showToast("Searching map...");
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    if (data && data.length) {
+      const lat = parseFloat(data[0].lat), lng = parseFloat(data[0].lon);
+      setupDraft.center = { lat, lng };
+      setupDraft.finalCenter = { lat, lng };
+      setupDraft.jail = offsetLatLng(lat, lng, Math.min(120, setupDraft.radiusM * 0.3), 45);
+      setupMap.setView([lat, lng], 15);
+      drawSetupLayers();
+      showToast("Moved circle to: " + data[0].display_name.split(",")[0]);
+    } else {
+      showToast("Place not found — try adding city/state");
+    }
+  } catch(e) {
+    showToast("Search failed — pan & tap the map directly");
+  }
+}
+
+function setSetupTool(tool) {
+  setupTool = tool;
+  document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tool-" + tool).classList.add("active");
+}
+
+function onSetupMapTap(e) {
+  const pt = { lat: e.latlng.lat, lng: e.latlng.lng };
+  if (setupTool === "play") {
+    setupDraft.center = pt;
+    if (!setupDraft.finalCenter) setupDraft.finalCenter = pt;
+    if (!setupDraft.jail) setupDraft.jail = offsetLatLng(pt.lat, pt.lng, 80, 45);
+    showToast("Play Circle moved!");
+  } else if (setupTool === "final") {
+    setupDraft.finalCenter = pt;
+    showToast("Final Shrink Point set!");
+  } else if (setupTool === "jail") {
+    setupDraft.jail = pt;
+    showToast("Jail Zone placed!");
+  } else if (setupTool === "nogo") {
+    setupDraft.nogoZones.push({ lat: pt.lat, lng: pt.lng, radiusM: 55 });
+    showToast("No-Go Red Zone added!");
+  }
+  drawSetupLayers();
+}
+
+function updateSetupRadius(val) {
+  setupDraft.radiusM = Number(val);
+  document.getElementById("radiusValLabel").textContent = `${val} m`;
+  drawSetupLayers();
+}
+
+function removeNoGo(idx) {
+  setupDraft.nogoZones.splice(idx, 1);
+  drawSetupLayers();
+}
+
+function drawSetupLayers() {
+  if (!setupMap) return;
+  Object.values(setupLayers).forEach(l => {
+    if (Array.isArray(l)) l.forEach(x => setupMap.removeLayer(x));
+    else if (l) setupMap.removeLayer(l);
+  });
+  setupLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+
+  setupLayers.play = L.circle([setupDraft.center.lat, setupDraft.center.lng], {
+    radius: setupDraft.radiusM, color: "#10B981", weight: 2.5, fillColor: "#10B981", fillOpacity: 0.08
+  }).addTo(setupMap);
+
+  const fc = setupDraft.finalCenter || setupDraft.center;
+  setupLayers.final = L.circle([fc.lat, fc.lng], {
+    radius: Math.max(60, Math.round(setupDraft.radiusM * 0.2)), color: "#F59E0B", weight: 2, dashArray: "6 6", fillOpacity: 0.06
+  }).addTo(setupMap);
+
+  const jl = setupDraft.jail || offsetLatLng(setupDraft.center.lat, setupDraft.center.lng, 80, 45);
+  setupDraft.jail = jl;
+  setupLayers.jail = L.circle([jl.lat, jl.lng], {
+    radius: 22, color: "#F59E0B", weight: 2.5, fillColor: "#F59E0B", fillOpacity: 0.35
+  }).bindTooltip("🔒 JAIL", { permanent: true, direction: "center" }).addTo(setupMap);
+  setupLayers.jailNoCamp = L.circle([jl.lat, jl.lng], {
+    radius: 50, color: "#F59E0B", weight: 1.2, dashArray: "4 6", fillOpacity: 0
+  }).addTo(setupMap);
+
+  const nogoRow = document.getElementById("nogoListRow");
+  nogoRow.innerHTML = "";
+  setupDraft.nogoZones.forEach((z, idx) => {
+    const c = L.circle([z.lat, z.lng], {
+      radius: z.radiusM, color: "#EF4444", weight: 2, fillColor: "#EF4444", fillOpacity: 0.25
+    }).addTo(setupMap);
+    setupLayers.nogos.push(c);
+    nogoRow.innerHTML += `<button class="btn btn-sm" style="border-color:var(--red);color:#FCA5A5;" onclick="removeNoGo(${idx})">⛔ No-Go #${idx+1} ✕</button>`;
+  });
+}
+
+// ==================== ROOM CREATION, JOIN & SYNC ====================
+function createHostedRoom() {
+  const name = document.getElementById("homeName").value.trim() || "Host";
+  const isEditingExisting = !!(myRoomCode && roomData && isHost);
+  const code = isEditingExisting ? myRoomCode : randCode(4);
+
+  const config = {
+    mode: document.getElementById("cfgMode").value,
+    pingIntervalSec: Number(document.getElementById("cfgPingInterval").value),
+    visibility: document.getElementById("cfgVisibility").value,
+    pinStyle: document.getElementById("cfgPinStyle").value,
+    durationMin: Number(document.getElementById("cfgDuration").value),
+    headStartSec: Number(document.getElementById("cfgHeadStart").value),
+    catchRule: document.getElementById("cfgCatchRule").value,
+    maxFlipsPerTeam: Number(document.getElementById("cfgMaxFlips").value),
+    zoneCenter: setupDraft.center,
+    zoneRadiusM: setupDraft.radiusM,
+    currentRadiusM: setupDraft.radiusM,
+    shrinkStage: 0,
+    finalCenter: setupDraft.finalCenter || setupDraft.center,
+    jail: setupDraft.jail || setupDraft.center,
+    nogoZones: setupDraft.nogoZones || []
+  };
+
+  if (isEditingExisting) {
+    updateRoomField("config", config);
+    showScreen("scr-lobby");
+    showToast("Updated Play Zone & Rules!");
+    return;
+  }
+
+  myRoomCode = code;
+  isHost = true;
+  const hostLat = myGps.lat || config.zoneCenter.lat;
+  const hostLng = myGps.lng || config.zoneCenter.lng;
+
+  const initialRoom = {
+    roomCode: code,
+    hostId: myPlayerId,
+    status: "lobby",
+    config,
+    scores: { red: 0, blue: 0 },
+    flipsUsed: { red: 0, blue: 0 },
+    timing: { matchStartAt: 0, matchEndAt: 0, headStartEndAt: 0, nextPingAt: 0, cycle: 0, pausedAt: 0 },
+    players: {
+      [myPlayerId]: {
+        id: myPlayerId, name, originalTeam: "red", currentTeam: "red",
+        status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
+        isBot: false,
+        liveLoc: { lat: hostLat, lng: hostLng, accuracy: myGps.accuracy || 15, ts: nowServer() },
+        pingLoc: { lat: hostLat, lng: hostLng, accuracy: myGps.accuracy || 15, ts: nowServer() }
+      }
+    },
+    events: {
+      e0: { msg: `${name} created Room ${code}.`, ts: nowServer() }
+    }
+  };
+
+  saveSession(name, code, true);
+  if (isFirebaseLive) {
+    db.ref("rooms/" + code).set(initialRoom).then(() => {
+      subscribeToRoom(code);
+      showScreen("scr-lobby");
+    }).catch(err => showToast("Firebase error: " + err.message));
+  } else {
+    roomData = initialRoom;
+    onRoomSnapshot(roomData);
+    showScreen("scr-lobby");
+    showToast("Room created (Local Test Mode — add bots to test!)");
+  }
+  startRealGpsWatcher();
+}
+
+function joinExistingRoom() {
+  const name = document.getElementById("homeName").value.trim();
+  const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+  if (!name) { showToast("Enter your name first!"); return; }
+  if (code.length < 4) { showToast("Enter the 4-letter Room Code"); return; }
+
+  if (!isFirebaseLive) {
+    showToast("Connect Firebase Server first to join friends' rooms!");
+    openFirebaseModal();
+    return;
+  }
+
+  db.ref("rooms/" + code).once("value").then(snap => {
+    const r = snap.val();
+    if (!r) { showToast("Room not found — check code"); return; }
+    myRoomCode = code;
+    isHost = (r.hostId === myPlayerId);
+    const players = Object.values(r.players || {});
+    const redCnt = players.filter(p => p.currentTeam === "red").length;
+    const blueCnt = players.filter(p => p.currentTeam === "blue").length;
+    const team = redCnt <= blueCnt ? "red" : "blue";
+    const startLat = myGps.lat || r.config.zoneCenter.lat;
+    const startLng = myGps.lng || r.config.zoneCenter.lng;
+
+    const playerObj = {
+      id: myPlayerId, name, originalTeam: team, currentTeam: team,
+      status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
+      isBot: false,
+      liveLoc: { lat: startLat, lng: startLng, accuracy: myGps.accuracy || 20, ts: nowServer() },
+      pingLoc: { lat: startLat, lng: startLng, accuracy: myGps.accuracy || 20, ts: nowServer() }
+    };
+    saveSession(name, code, isHost);
+    db.ref(`rooms/${code}/players/${myPlayerId}`).set(playerObj).then(() => {
+      pushEvent(`${name} joined Team ${team.toUpperCase()}.`);
+      subscribeToRoom(code);
+      startRealGpsWatcher();
+    });
+  });
+}
+
+function subscribeToRoom(code) {
+  if (!isFirebaseLive) return;
+  if (roomListenerRef) roomListenerRef.off();
+  roomListenerRef = db.ref("rooms/" + code);
+  roomListenerRef.on("value", snap => {
+    const val = snap.val();
+    if (!val) return;
+    roomData = val;
+    onRoomSnapshot(roomData);
+  });
+}
+
+function updateRoomField(path, value) {
+  if (!roomData) return;
+  if (isFirebaseLive) {
+    db.ref(`rooms/${myRoomCode}/${path}`).set(value);
+  } else {
+    const parts = path.split("/");
+    let obj = roomData;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!obj[parts[i]]) obj[parts[i]] = {};
+      obj = obj[parts[i]];
+    }
+    obj[parts[parts.length - 1]] = value;
+    onRoomSnapshot(roomData);
+  }
+}
+
+function pushEvent(msg) {
+  const id = "ev_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+  updateRoomField("events/" + id, { msg, ts: nowServer() });
+}
+
+function saveSession(name, roomCode, hostFlag) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ name, roomCode, playerId: myPlayerId, isHost: hostFlag }));
+  } catch(e) {}
+}
+function clearSavedSession() {
+  localStorage.removeItem(SESSION_KEY);
+  document.getElementById("reconnectCard").style.display = "none";
+}
+function attemptReconnect() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (!saved) return;
+    if (!isFirebaseLive) { showToast("Reconnect requires Firebase multiplayer"); return; }
+    myPlayerId = saved.playerId;
+    myRoomCode = saved.roomCode;
+    isHost = saved.isHost;
+    subscribeToRoom(myRoomCode);
+    startRealGpsWatcher();
+  } catch(e) {}
+}
+
+// ==================== LOBBY RENDER & ACTIONS ====================
+function onRoomSnapshot(data) {
+  if (!data) return;
+  isHost = (data.hostId === myPlayerId);
+
+  if (data.status === "lobby") {
+    if (!document.getElementById("scr-setup").classList.contains("active")) {
+      showScreen("scr-lobby");
+    }
+    renderLobby(data);
+  } else if (data.status === "headstart" || data.status === "active" || data.status === "paused") {
+    if (!document.getElementById("scr-game").classList.contains("active")) {
+      showScreen("scr-game");
+      initGameMap();
+      requestWakeLock();
+      startGameLoop();
+    }
+    renderLiveGame(data);
+  } else if (data.status === "ended") {
+    renderLiveGame(data);
+    showMatchEnded(data);
+  }
+}
+
+function renderLobby(data) {
+  document.getElementById("lobbyHeaderCode").textContent = "ROOM " + data.roomCode;
+  document.getElementById("lobbyBigCode").textContent = data.roomCode;
+  const c = data.config;
+  document.getElementById("lobbySummaryText").textContent =
+    `${c.mode === "dual" ? "Dual Hunt" : "Classic Manhunt"} · Zone ${c.zoneRadiusM}m · Ping every ${Math.round(c.pingIntervalSec/60*10)/10}m · ${c.visibility === "live_all" ? "Live All" : "All Shown on Pulse"}`;
+
+  const players = Object.values(data.players || {});
+  const reds = players.filter(p => p.currentTeam === "red");
+  const blues = players.filter(p => p.currentTeam === "blue");
+  document.getElementById("redCountBadge").textContent = reds.length;
+  document.getElementById("blueCountBadge").textContent = blues.length;
+
+  const renderRow = p => `<div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
+    <span>${p.name} ${p.id === data.hostId ? "👑" : ""} ${p.isBot ? "🤖" : ""}</span>
+    ${isHost && p.id !== myPlayerId ? `<button class="btn btn-sm" style="padding:3px 7px;font-size:10px;" onclick="hostSwapPlayer('${p.id}')">Swap</button>` : ""}
+  </div>`;
+
+  document.getElementById("lobbyRedList").innerHTML = reds.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players yet</div>`;
+  document.getElementById("lobbyBlueList").innerHTML = blues.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players yet</div>`;
+
+  document.getElementById("hostLobbyControls").style.display = isHost ? "block" : "none";
+  document.getElementById("btnAutoBalance").style.display = isHost ? "inline-flex" : "none";
+  document.getElementById("guestLobbyWait").style.display = isHost ? "none" : "block";
+}
+
+function switchMyTeam(team) {
+  updateRoomField(`players/${myPlayerId}/currentTeam`, team);
+  updateRoomField(`players/${myPlayerId}/originalTeam`, team);
+}
+function hostSwapPlayer(pid) {
+  const p = roomData.players[pid];
+  if (!p) return;
+  const next = p.currentTeam === "red" ? "blue" : "red";
+  updateRoomField(`players/${pid}/currentTeam`, next);
+  updateRoomField(`players/${pid}/originalTeam`, next);
+}
+function autoBalanceTeams() {
+  const players = Object.values(roomData.players || {});
+  players.sort(() => Math.random() - 0.5).forEach((p, idx) => {
+    const t = idx % 2 === 0 ? "red" : "blue";
+    updateRoomField(`players/${p.id}/currentTeam`, t);
+    updateRoomField(`players/${p.id}/originalTeam`, t);
+  });
+  showToast("Teams shuffled & balanced!");
+}
+function addTestBotPlayer() {
+  const names = ["Rohan","Kabir","Aryan","Dev","Siddharth","Yash","Om","Karan","Vikram"];
+  const existing = Object.values(roomData.players || {}).length;
+  const botId = "bot_" + Date.now() + "_" + existing;
+  const name = names[existing % names.length];
+  const reds = Object.values(roomData.players || {}).filter(p => p.currentTeam === "red").length;
+  const blues = Object.values(roomData.players || {}).filter(p => p.currentTeam === "blue").length;
+  const team = reds <= blues ? "red" : "blue";
+  const c = roomData.config.zoneCenter;
+  const pos = offsetLatLng(c.lat, c.lng, Math.random() * roomData.config.zoneRadiusM * 0.75, Math.random() * 360);
+  updateRoomField("players/" + botId, {
+    id: botId, name, originalTeam: team, currentTeam: team,
+    status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
+    isBot: true,
+    liveLoc: { lat: pos.lat, lng: pos.lng, accuracy: 10, ts: nowServer() },
+    pingLoc: { lat: pos.lat, lng: pos.lng, accuracy: 10, ts: nowServer() }
+  });
+  showToast(`Added Bot ${name} to Team ${team.toUpperCase()}`);
+}
+function openSetupToEditZone() {
+  setupDraft = {
+    center: roomData.config.zoneCenter,
+    radiusM: roomData.config.zoneRadiusM,
+    finalCenter: roomData.config.finalCenter,
+    jail: roomData.config.jail,
+    nogoZones: roomData.config.nogoZones || []
+  };
+  openHostSetup();
+}
+function copyInviteLink() {
+  const base = location.href.split("?")[0];
+  const link = `${base}?room=${roomData.roomCode}`;
+  navigator.clipboard?.writeText(link).then(() => showToast("Invite link copied! Paste on WhatsApp"))
+    .catch(() => prompt("Copy & share this link:", link));
+}
+
+function hostStartMatch() {
+  const players = Object.values(roomData.players || {});
+  if (players.length < 2) { showToast("Need at least 2 players (or add a Test Bot)"); return; }
+  const now = nowServer();
+  const c = roomData.config;
+  const hsEnd = now + (c.headStartSec * 1000);
+  const firstPing = hsEnd + (c.pingIntervalSec * 1000);
+
+  updateRoomField("timing", {
+    matchStartAt: now,
+    headStartEndAt: hsEnd,
+    matchEndAt: hsEnd + (c.durationMin * 60000),
+    nextPingAt: firstPing,
+    cycle: 1,
+    pausedAt: 0
+  });
+  updateRoomField("status", c.headStartSec > 0 ? "headstart" : "active");
+  pushEvent(c.headStartSec > 0 ? `Match started! ${Math.round(c.headStartSec/60)} min Head Start.` : "Match started! Radar live.");
+  playBeep(880, 220);
+}
+
+// ==================== REAL GPS WATCHER ====================
+function startRealGpsWatcher() {
+  if (!navigator.geolocation || gpsWatchId !== null) return;
+  gpsWatchId = navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, accuracy } = pos.coords;
+    myGps = { lat: latitude, lng: longitude, accuracy: Math.round(accuracy), updatedAt: nowServer() };
+    const el = document.getElementById("hudGpsStatus");
+    if (el) el.textContent = accuracy > 50 ? `⚠️ Weak GPS (±${Math.round(accuracy)}m)` : `GPS Locked (±${Math.round(accuracy)}m)`;
+
+    if (roomData && myRoomCode && roomData.players && roomData.players[myPlayerId]) {
+      const loc = { lat: latitude, lng: longitude, accuracy: Math.round(accuracy), ts: nowServer() };
+      updateRoomField(`players/${myPlayerId}/liveLoc`, loc);
+      // In Live All mode OR SOS mode, immediately mirror to pingLoc too
+      const me = roomData.players[myPlayerId];
+      if (roomData.config.visibility === "live_all" || me.status === "sos") {
+        updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
+      }
+      checkBoundaryAndNoGo(latitude, longitude);
+    }
+  }, err => {
+    const el = document.getElementById("hudGpsStatus");
+    if (el) el.textContent = "GPS unavailable — check Location permission";
+  }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+}
+
+function manualSendPing() {
+  if (!roomData || !roomData.players[myPlayerId]) return;
+  const fallback = roomData.players[myPlayerId].liveLoc || { lat: roomData.config.zoneCenter.lat, lng: roomData.config.zoneCenter.lng, accuracy: 20 };
+  const loc = myGps.lat ? { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() } : { ...fallback, ts: nowServer() };
+  updateRoomField(`players/${myPlayerId}/liveLoc`, loc);
+  updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
+  playBeep(660, 110);
+  showToast("📡 Location ping sent to map!");
+}
+
+function checkBoundaryAndNoGo(lat, lng) {
+  if (!roomData || roomData.status !== "active") return;
+  const c = roomData.config;
+  const d = distMeters(lat, lng, c.zoneCenter.lat, c.zoneCenter.lng);
+  if (d > c.currentRadiusM) {
+    // Outside safe zone -> expose ping immediately as zone penalty
+    updateRoomField(`players/${myPlayerId}/pingLoc`, { lat, lng, accuracy: myGps.accuracy || 15, ts: nowServer() });
+  }
+  for (const ng of (c.nogoZones || [])) {
+    if (distMeters(lat, lng, ng.lat, ng.lng) <= ng.radiusM) {
+      showToast("⛔ WARNING: You entered a No-Go Red Zone! Step back.");
+      playBeep(400, 260);
+      break;
+    }
+  }
+}
+
+// ==================== LIVE GAME MAP & ENGINE ====================
+function initGameMap() {
+  if (gameMap) { setTimeout(() => gameMap.invalidateSize(), 60); return; }
+  const c = roomData.config.zoneCenter;
+  gameMap = L.map("gameMap", { zoomControl: false }).setView([c.lat, c.lng], 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "© OpenStreetMap"
+  }).addTo(gameMap);
+  setTimeout(() => { gameMap.invalidateSize(); fitAllOnGameMap(); }, 150);
+}
+
+function startGameLoop() {
+  if (gameTickTimer) clearInterval(gameTickTimer);
+  gameTickTimer = setInterval(gameTick, 1000);
+  if (botMoveTimer) clearInterval(botMoveTimer);
+  botMoveTimer = setInterval(moveBotsTick, 4000);
+}
+
+function gameTick() {
+  if (!roomData || roomData.status === "ended" || roomData.status === "lobby") return;
+  const now = nowServer();
+  const t = roomData.timing;
+  const c = roomData.config;
+
+  if (roomData.status === "paused") {
+    document.getElementById("hudCountdown").textContent = "PAUSED";
+    return;
+  }
+
+  // Headstart -> Active transition (Host drives state transitions)
+  if (roomData.status === "headstart") {
+    const left = Math.max(0, Math.ceil((t.headStartEndAt - now) / 1000));
+    document.getElementById("hudTimerLabel").textContent = "HEAD START";
+    document.getElementById("hudCountdown").textContent = formatMMSS(left);
+    if (left === 0 && isHost) {
+      updateRoomField("status", "active");
+      pushEvent("⚡ Head Start over! First radar pulse countdown active.");
+      hostTriggerPulseCycle();
+    }
+    return;
+  }
+
+  // Match End Check
+  if (now >= t.matchEndAt && isHost) {
+    hostEndMatch();
+    return;
+  }
+
+  // Pulse Countdown
+  const secToPing = Math.max(0, Math.ceil((t.nextPingAt - now) / 1000));
+  const isFinalRush = (t.matchEndAt - now) <= 10 * 60000;
+  document.getElementById("hudTimerLabel").textContent = isFinalRush ? "🔥 FINAL RUSH PULSE" : "NEXT GLOBAL PULSE";
+  document.getElementById("hudCountdown").textContent = formatMMSS(secToPing);
+
+  if (secToPing === 0 && isHost) {
+    hostTriggerPulseCycle();
+  }
+}
+
+function hostTriggerPulseCycle() {
+  const now = nowServer();
+  const c = roomData.config;
+  const isFinalRush = (roomData.timing.matchEndAt - now) <= 10 * 60000;
+  const nextInterval = isFinalRush ? Math.max(30, Math.floor(c.pingIntervalSec / 2)) : c.pingIntervalSec;
+  const nextCycle = (roomData.timing.cycle || 0) + 1;
+
+  // Snapshot ALL players' latest liveLoc -> pingLoc so EVERYONE updates on the map together!
+  Object.values(roomData.players || {}).forEach(p => {
+    if (p.liveLoc) {
+      updateRoomField(`players/${p.id}/pingLoc`, { ...p.liveLoc, ts: now });
+    }
+  });
+  updateRoomField("timing/cycle", nextCycle);
+  updateRoomField("timing/nextPingAt", now + nextInterval * 1000);
+  pushEvent(`📡 Radar Pulse #${nextCycle} — All players updated on map!`);
+}
+
+function moveBotsTick() {
+  if (!isHost || !roomData || (roomData.status !== "active" && roomData.status !== "headstart")) return;
+  const c = roomData.config;
+  Object.values(roomData.players || {}).forEach(p => {
+    if (!p.isBot || p.status === "jailed" || p.status === "sos") return;
+    const cur = p.liveLoc || c.zoneCenter;
+    let next = offsetLatLng(cur.lat, cur.lng, 18 + Math.random() * 28, Math.random() * 360);
+    // Keep bots inside current circle
+    if (distMeters(next.lat, next.lng, c.zoneCenter.lat, c.zoneCenter.lng) > c.currentRadiusM * 0.9) {
+      next = offsetLatLng(c.zoneCenter.lat, c.zoneCenter.lng, c.currentRadiusM * 0.5, Math.random() * 360);
+    }
+    const loc = { lat: next.lat, lng: next.lng, accuracy: 10, ts: nowServer() };
+    updateRoomField(`players/${p.id}/liveLoc`, loc);
+    if (c.visibility === "live_all") updateRoomField(`players/${p.id}/pingLoc`, loc);
+  });
+}
+
+function formatMMSS(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function renderLiveGame(data) {
+  const me = data.players?.[myPlayerId];
+  if (!me) return;
+
+  // Notify on new pulse cycle
+  if (data.timing.cycle && data.timing.cycle !== lastRenderedCycle) {
+    if (lastRenderedCycle !== -1) {
+      playBeep(820, 180);
+      showToast("📡 RADAR PULSE! Everyone's location refreshed on map.");
+      // Push my latest GPS right on pulse
+      if (myGps.lat) {
+        const loc = { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() };
+        updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
+      }
+    }
+    lastRenderedCycle = data.timing.cycle;
+  }
+
+  // HUD Badges
+  const phaseEl = document.getElementById("hudPhaseBadge");
+  phaseEl.textContent = data.status.toUpperCase();
+  phaseEl.className = "pill " + (data.status === "paused" ? "pill-amber" : "pill-green");
+
+  const teamEl = document.getElementById("hudMyTeamBadge");
+  teamEl.textContent = me.status === "jailed" ? "🔒 JAILED" : (me.currentTeam === "red" ? "● TEAM RED" : "◆ TEAM BLUE");
+  teamEl.className = "pill " + (me.status === "jailed" ? "pill-amber" : (me.currentTeam === "red" ? "pill-red" : "pill-blue"));
+
+  document.getElementById("hostDrawerBtn").style.display = isHost ? "inline-flex" : "none";
+  document.getElementById("mapScorePill").textContent = `🔴 ${data.scores?.red || 0} · 🔵 ${data.scores?.blue || 0}`;
+  document.getElementById("mapZonePill").textContent = `Zone: ${data.config.currentRadiusM}m`;
+
+  // SOS Banner check
+  const sosPlayers = Object.values(data.players || {}).filter(p => p.status === "sos");
+  const sosBanner = document.getElementById("sosBanner");
+  if (sosPlayers.length) {
+    sosBanner.textContent = `🚨 SOS ACTIVE: ${sosPlayers.map(p => p.name).join(", ")} — LIVE LOCATION SHOWN ON MAP`;
+    sosBanner.classList.add("show");
+  } else {
+    sosBanner.classList.remove("show");
+  }
+
+  // Render Map Zones & ALL Players
+  renderGameMapEntities(data);
+
+  // Render Text Radar
+  renderTextRadar(data, me);
+
+  // Render Catch / Jail Tab
+  renderCatchTab(data, me);
+
+  // Render Feed & Scores Tab
+  renderFeedTab(data);
+}
+
+function renderGameMapEntities(data) {
+  if (!gameMap) return;
+  const c = data.config;
+
+  // Clear & redraw circles
+  Object.values(gameZoneLayers).forEach(l => {
+    if (Array.isArray(l)) l.forEach(x => gameMap.removeLayer(x));
+    else if (l) gameMap.removeLayer(l);
+  });
+  gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+
+  gameZoneLayers.play = L.circle([c.zoneCenter.lat, c.zoneCenter.lng], {
+    radius: c.currentRadiusM, color: "#10B981", weight: 3, fillColor: "#10B981", fillOpacity: 0.06
+  }).addTo(gameMap);
+
+  if (c.finalCenter) {
+    gameZoneLayers.final = L.circle([c.finalCenter.lat, c.finalCenter.lng], {
+      radius: Math.max(60, Math.round(c.zoneRadiusM * 0.2)), color: "#F59E0B", weight: 1.8, dashArray: "6 6", fillOpacity: 0.04
+    }).addTo(gameMap);
+  }
+  if (c.jail) {
+    gameZoneLayers.jail = L.circle([c.jail.lat, c.jail.lng], {
+      radius: 22, color: "#F59E0B", weight: 2.5, fillColor: "#F59E0B", fillOpacity: 0.3
+    }).bindTooltip("🔒 JAIL", { permanent: true, direction: "center" }).addTo(gameMap);
+    gameZoneLayers.jailNoCamp = L.circle([c.jail.lat, c.jail.lng], {
+      radius: 50, color: "#F59E0B", weight: 1.2, dashArray: "4 6", fillOpacity: 0
+    }).addTo(gameMap);
+  }
+  (c.nogoZones || []).forEach(ng => {
+    gameZoneLayers.nogos.push(L.circle([ng.lat, ng.lng], {
+      radius: ng.radiusM, color: "#EF4444", weight: 2, fillColor: "#EF4444", fillOpacity: 0.25
+    }).addTo(gameMap));
+  });
+
+  // Update ALL Player Markers on the Map
+  const players = Object.values(data.players || {});
+  const seenIds = new Set();
+  const me = data.players[myPlayerId];
+
+  players.forEach(p => {
+    seenIds.add(p.id);
+    // Use liveLoc for self, teammates, SOS, or Live All mode; use pingLoc for opponents in Pulse mode
+    const useLive = (p.id === myPlayerId) || (p.currentTeam === me.currentTeam) || (p.status === "sos") || (c.visibility === "live_all") || isHost;
+    const loc = (useLive ? p.liveLoc : p.pingLoc) || p.pingLoc || p.liveLoc;
+    if (!loc || !loc.lat) return;
+
+    const ageSec = Math.max(0, Math.floor((nowServer() - (loc.ts || nowServer())) / 1000));
+    const ageTxt = ageSec < 30 ? "now" : `${Math.floor(ageSec/60)}m`;
+    const isFlipped = p.currentTeam !== p.originalTeam;
+
+    let dotCls = p.currentTeam === "red" ? "red" : "blue";
+    if (p.status === "jailed") dotCls = "jailed";
+    if (p.status === "sos") dotCls = "sos";
+    if (isFlipped && p.status === "active") dotCls += " flipped";
+    if (p.id === myPlayerId) dotCls += " me";
+
+    const initials = p.status === "jailed" ? "🔒" : (p.status === "sos" ? "!" : p.name.slice(0, 2).toUpperCase());
+    const iconHtml = `<div class="p-marker-wrap">
+      <div class="p-dot ${dotCls}"><span>${initials}</span></div>
+      <div class="p-label">${p.name}${p.id === myPlayerId ? " (You)" : ""} · ${ageTxt}</div>
+    </div>`;
+
+    const icon = L.divIcon({ className: "", html: iconHtml, iconSize: [0, 0] });
+
+    if (playerMarkers[p.id]) {
+      playerMarkers[p.id].setLatLng([loc.lat, loc.lng]);
+      playerMarkers[p.id].setIcon(icon);
+    } else {
+      playerMarkers[p.id] = L.marker([loc.lat, loc.lng], { icon }).addTo(gameMap);
+    }
+
+    // Optional Fuzzy Circle for opponents if Host selected Fuzzy mode
+    if (fuzzyCircles[p.id]) { gameMap.removeLayer(fuzzyCircles[p.id]); delete fuzzyCircles[p.id]; }
+    if (c.pinStyle === "fuzzy" && p.currentTeam !== me.currentTeam && p.status === "active") {
+      fuzzyCircles[p.id] = L.circle([loc.lat, loc.lng], {
+        radius: 60, color: p.currentTeam === "red" ? "#EF4444" : "#38BDF8",
+        weight: 1.5, dashArray: "5 5", fillOpacity: 0.14
+      }).addTo(gameMap);
+    }
+  });
+
+  Object.keys(playerMarkers).forEach(id => {
+    if (!seenIds.has(id)) { gameMap.removeLayer(playerMarkers[id]); delete playerMarkers[id]; }
+  });
+}
+
+function fitAllOnGameMap() {
+  if (!gameMap || !roomData) return;
+  const pts = [];
+  if (gameZoneLayers.play) {
+    gameMap.fitBounds(gameZoneLayers.play.getBounds().pad(0.15));
+    return;
+  }
+  Object.values(playerMarkers).forEach(m => pts.push(m.getLatLng()));
+  if (pts.length) gameMap.fitBounds(L.latLngBounds(pts).pad(0.2));
+}
+function centerOnMeGameMap() {
+  const me = roomData?.players?.[myPlayerId];
+  const loc = myGps.lat ? myGps : me?.liveLoc;
+  if (gameMap && loc && loc.lat) gameMap.setView([loc.lat, loc.lng], 17);
+  else showToast("Waiting for GPS lock...");
+}
+
+// ==================== TEXT RADAR & SIGNALS ====================
+function renderTextRadar(data, me) {
+  const myLoc = (myGps.lat ? myGps : me.liveLoc) || data.config.zoneCenter;
+  const list = document.getElementById("textRadarList");
+  const players = Object.values(data.players || {});
+  list.innerHTML = players.map(p => {
+    const loc = p.pingLoc || p.liveLoc;
+    const d = loc ? Math.round(distMeters(myLoc.lat, myLoc.lng, loc.lat, loc.lng)) : "--";
+    const dir = loc ? bearingCompass(myLoc.lat, myLoc.lng, loc.lat, loc.lng) : "";
+    const pillCls = p.status === "jailed" ? "pill-amber" : (p.currentTeam === "red" ? "pill-red" : "pill-blue");
+    const statusTxt = p.status === "sos" ? "🚨 SOS" : (p.status === "jailed" ? "🔒 JAILED" : p.currentTeam.toUpperCase());
+    return `<div class="row" style="justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+      <div>
+        <strong>${p.name}${p.id === myPlayerId ? " (You)" : ""}</strong>
+        <div style="font-size:11px; color:var(--muted);">${p.currentTeam !== p.originalTeam ? "Flipped · " : ""}GPS ±${loc?.accuracy || 15}m</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="pill ${pillCls}">${statusTxt}</span>
+        <div style="font-size:12px; font-weight:800; margin-top:2px;">${p.id === myPlayerId ? "HERE" : `${d}m ${dir}`}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function sendQuickSignal(text) {
+  const me = roomData?.players?.[myPlayerId];
+  if (!me) return;
+  pushEvent(`[TEAM ${me.currentTeam.toUpperCase()}] ${me.name}: ${text}`);
+  showToast("Signal sent to match feed!");
+}
+
+// ==================== CATCH & 2-OPTION JAIL / TEAM FLIP ====================
+function renderCatchTab(data, me) {
+  const isJailed = me.status === "jailed";
+  document.getElementById("myCodeLabel").textContent = isJailed ? "🔒 YOUR JAILBREAK RESCUE CODE" : "YOUR PRIVATE 4-DIGIT CATCH CODE";
+  document.getElementById("myCatchCodeDisplay").textContent = isJailed ? (me.rescueCode || "----") : (me.catchCode || "----");
+  document.getElementById("myCodeHint").textContent = isJailed
+    ? "Walk to the Jail circle. Give this code to a FREE teammate to break out!"
+    : "Only show/read this to an enemy who physically tags you.";
+
+  const immEl = document.getElementById("immunityNotice");
+  const immLeft = Math.max(0, Math.ceil(((me.immunityUntil || 0) - nowServer()) / 1000));
+  if (immLeft > 0) {
+    immEl.style.display = "block";
+    immEl.textContent = `🛡️ Immunity active for ${immLeft}s`;
+  } else {
+    immEl.style.display = "none";
+  }
+
+  // Bot cheat codes for solo local testing
+  const bots = Object.values(data.players || {}).filter(p => p.isBot);
+  const cheatCard = document.getElementById("botCheatCard");
+  if (bots.length) {
+    cheatCard.style.display = "block";
+    document.getElementById("botCheatList").innerHTML = bots.map(b =>
+      `• <b>${b.name}</b> (${b.currentTeam.toUpperCase()}${b.status==="jailed"?" · JAILED":""}): Catch <code>${b.catchCode}</code>${b.rescueCode ? ` · Rescue <code>${b.rescueCode}</code>` : ""}`
+    ).join("<br/>");
+  } else {
+    cheatCard.style.display = "none";
+  }
+}
+
+function submitCatchCode() {
+  const now = nowServer();
+  if (now < catchLockoutUntil) {
+    showToast(`Locked for ${Math.ceil((catchLockoutUntil - now)/1000)}s`);
+    return;
+  }
+  const code = document.getElementById("catchCodeInput").value.trim();
+  if (code.length !== 4) { showToast("Enter a 4-digit Catch Code"); return; }
+
+  const me = roomData.players[myPlayerId];
+  if (me.status === "jailed") { showToast("You're in Jail — get rescued first!"); return; }
+
+  const target = Object.values(roomData.players || {}).find(p => p.catchCode === code && p.status === "active");
+  if (!target) {
+    wrongCatchAttempts++;
+    if (wrongCatchAttempts >= 3) {
+      catchLockoutUntil = now + 30000;
+      wrongCatchAttempts = 0;
+      document.getElementById("catchLockoutMsg").textContent = "3 wrong tries — locked for 30 seconds.";
+    } else {
+      document.getElementById("catchLockoutMsg").textContent = `Invalid code (${wrongCatchAttempts}/3 attempts).`;
+    }
+    return;
+  }
+
+  if (target.id === myPlayerId || target.currentTeam === me.currentTeam) {
+    showToast("Same team! You cannot tag your teammate.");
+    return;
+  }
+  if ((target.immunityUntil || 0) > now) {
+    showToast(`${target.name} still has spawn/rescue immunity!`);
+    return;
+  }
+
+  wrongCatchAttempts = 0;
+  document.getElementById("catchLockoutMsg").textContent = "";
+  document.getElementById("catchCodeInput").value = "";
+  pendingCatchTargetId = target.id;
+
+  const rule = roomData.config.catchRule;
+  if (rule === "jail_only") { resolveCatchDecision("jail"); return; }
+  if (rule === "flip_only") { resolveCatchDecision("flip"); return; }
+
+  // Show 2-Option Catch Decision Modal
+  const myTeam = me.currentTeam;
+  const flipsLeft = roomData.config.maxFlipsPerTeam - (roomData.flipsUsed?.[myTeam] || 0);
+  document.getElementById("catchChoiceDesc").textContent = `You tagged ${target.name}! Choose what happens next:`;
+  const flipBtn = document.getElementById("btnDecisionFlip");
+  if (flipsLeft <= 0) {
+    flipBtn.disabled = true; flipBtn.style.opacity = "0.45";
+    document.getElementById("flipOptionSub").textContent = "Flip cap reached";
+  } else {
+    flipBtn.disabled = false; flipBtn.style.opacity = "1";
+    document.getElementById("flipOptionSub").textContent = `${flipsLeft} flip(s) left`;
+  }
+  document.getElementById("catchChoiceModal").classList.add("open");
+}
+
+function resolveCatchDecision(choice) {
+  closeModal("catchChoiceModal");
+  const me = roomData.players[myPlayerId];
+  const target = roomData.players[pendingCatchTargetId];
+  if (!me || !target) return;
+
+  const myTeam = me.currentTeam;
+  const newScore = (roomData.scores?.[myTeam] || 0) + 100;
+  updateRoomField(`scores/${myTeam}`, newScore);
+
+  if (choice === "jail") {
+    const rCode = randOtp();
+    updateRoomField(`players/${target.id}/status`, "jailed");
+    updateRoomField(`players/${target.id}/rescueCode`, rCode);
+    updateRoomField(`players/${target.id}/catchCode`, randOtp());
+    pushEvent(`🔒 ${me.name} caught ${target.name} and SENT THEM TO JAIL! (+100 ${myTeam.toUpperCase()})`);
+    showToast(`Sent ${target.name} to Jail!`);
+  } else {
+    const flipsUsed = (roomData.flipsUsed?.[myTeam] || 0) + 1;
+    updateRoomField(`flipsUsed/${myTeam}`, flipsUsed);
+    updateRoomField(`players/${target.id}/currentTeam`, myTeam);
+    updateRoomField(`players/${target.id}/catchCode`, randOtp());
+    updateRoomField(`players/${target.id}/immunityUntil`, nowServer() + 60000);
+    pushEvent(`🔄 ${me.name} caught ${target.name} and FLIPPED them to Team ${myTeam.toUpperCase()}! (60s reboot)`);
+    showToast(`${target.name} flipped to Team ${myTeam.toUpperCase()}!`);
+  }
+  playBeep(960, 220);
+  pendingCatchTargetId = null;
+  checkEliminationWin();
+}
+
+function submitRescueCode() {
+  const code = document.getElementById("rescueCodeInput").value.trim();
+  if (code.length !== 4) { showToast("Enter the 4-digit Rescue Code"); return; }
+  const me = roomData.players[myPlayerId];
+  if (me.status === "jailed") { showToast("You're jailed too — wait for a free teammate!"); return; }
+
+  const prisoner = Object.values(roomData.players || {}).find(p => p.status === "jailed" && p.rescueCode === code);
+  if (!prisoner) { showToast("Invalid Rescue Code"); return; }
+  if (prisoner.currentTeam !== me.currentTeam) { showToast("Only teammates can rescue this player!"); return; }
+
+  document.getElementById("rescueCodeInput").value = "";
+  updateRoomField(`players/${prisoner.id}/status`, "active");
+  updateRoomField(`players/${prisoner.id}/rescueCode`, "");
+  updateRoomField(`players/${prisoner.id}/catchCode`, randOtp());
+  updateRoomField(`players/${prisoner.id}/immunityUntil`, nowServer() + 60000);
+  updateRoomField(`scores/${me.currentTeam}`, (roomData.scores?.[me.currentTeam] || 0) + 50);
+  pushEvent(`🔓 JAILBREAK! ${me.name} rescued ${prisoner.name}! (60s immunity)`);
+  playBeep(1040, 200);
+  showToast(`Rescued ${prisoner.name}!`);
+}
+
+function checkEliminationWin() {
+  const players = Object.values(roomData.players || {});
+  const activeRed = players.filter(p => p.currentTeam === "red" && p.status === "active").length;
+  const activeBlue = players.filter(p => p.currentTeam === "blue" && p.status === "active").length;
+  if (activeRed === 0 || activeBlue === 0) {
+    const winner = activeRed > 0 ? "RED" : "BLUE";
+    pushEvent(`🏆 All opposing players captured! Team ${winner} wins!`);
+    updateRoomField("status", "ended");
+  }
+}
+
+// ==================== FEED, SOS & HOST LIVE CONTROLS ====================
+function renderFeedTab(data) {
+  document.getElementById("scoreRedBig").textContent = data.scores?.red || 0;
+  document.getElementById("scoreBlueBig").textContent = data.scores?.blue || 0;
+  const maxF = data.config.maxFlipsPerTeam;
+  document.getElementById("flipsRedLeft").textContent = `Flips left: ${Math.max(0, maxF - (data.flipsUsed?.red || 0))}`;
+  document.getElementById("flipsBlueLeft").textContent = `Flips left: ${Math.max(0, maxF - (data.flipsUsed?.blue || 0))}`;
+
+  const evs = Object.values(data.events || {}).sort((a, b) => b.ts - a.ts).slice(0, 35);
+  document.getElementById("feedLogList").innerHTML = evs.map(e => {
+    const dt = new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><span style="color:var(--muted);font-size:11px;">${dt}</span> · ${e.msg}</div>`;
+  }).join("");
+
+  const me = data.players?.[myPlayerId];
+  document.getElementById("sosBtnText").textContent = me?.status === "sos" ? "TAP TO CANCEL SOS & RESUME" : "HOLD 1.5s FOR EMERGENCY SOS";
+}
+
+function startSosHold() {
+  const me = roomData?.players?.[myPlayerId];
+  if (me?.status === "sos") {
+    updateRoomField(`players/${myPlayerId}/status`, "active");
+    pushEvent(`✅ ${me.name} cleared SOS and returned to normal.`);
+    showToast("SOS Cleared");
+    return;
+  }
+  sosProgress = 0;
+  sosInterval = setInterval(() => {
+    sosProgress += 5;
+    document.getElementById("sosFill").style.width = Math.min(100, sosProgress) + "%";
+    if (sosProgress >= 100) {
+      cancelSosHold();
+      triggerSosNow();
+    }
+  }, 75);
+}
+function cancelSosHold() {
+  if (sosInterval) { clearInterval(sosInterval); sosInterval = null; }
+  sosProgress = 0;
+  document.getElementById("sosFill").style.width = "0%";
+}
+function triggerSosNow() {
+  const me = roomData?.players?.[myPlayerId];
+  if (!me) return;
+  updateRoomField(`players/${myPlayerId}/status`, "sos");
+  if (myGps.lat) updateRoomField(`players/${myPlayerId}/pingLoc`, { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() });
+  pushEvent(`🚨 EMERGENCY SOS triggered by ${me.name}! Live location broadcast to ALL players.`);
+  playBeep(440, 500);
+}
+
+function openHostDrawer() { document.getElementById("hostDrawerModal").classList.add("open"); }
+function hostForcePulseNow() {
+  hostTriggerPulseCycle();
+  closeModal("hostDrawerModal");
+  showToast("Global Radar Pulse sent!");
+}
+function hostShrinkZoneNext() {
+  const c = roomData.config;
+  const stage = (c.shrinkStage || 0) + 1;
+  const factors = [1, 0.7, 0.45, 0.25];
+  const f = factors[Math.min(stage, factors.length - 1)];
+  const newR = Math.max(60, Math.round(c.zoneRadiusM * f));
+  // Shift center gradually toward Host's chosen finalCenter
+  const fc = c.finalCenter || c.zoneCenter;
+  const t = Math.min(1, stage / 3);
+  const newCenter = {
+    lat: c.zoneCenter.lat + (fc.lat - c.zoneCenter.lat) * t,
+    lng: c.zoneCenter.lng + (fc.lng - c.zoneCenter.lng) * t
+  };
+  updateRoomField("config/shrinkStage", stage);
+  updateRoomField("config/currentRadiusM", newR);
+  updateRoomField("config/zoneCenter", newCenter);
+  pushEvent(`⭕ Safe Zone shrunk to ${newR}m! Stay inside the green circle.`);
+  closeModal("hostDrawerModal");
+}
+function hostMoveCircleToMyGps() {
+  if (!myGps.lat) { showToast("GPS not locked yet"); return; }
+  updateRoomField("config/zoneCenter", { lat: myGps.lat, lng: myGps.lng });
+  pushEvent("📍 Host updated the Play Circle center.");
+  closeModal("hostDrawerModal");
+}
+function hostTogglePause() {
+  const next = roomData.status === "paused" ? "active" : "paused";
+  updateRoomField("status", next);
+  pushEvent(next === "paused" ? "⏸ Host PAUSED the match." : "▶ Host RESUMED the match.");
+  closeModal("hostDrawerModal");
+}
+function hostEndMatch() {
+  updateRoomField("status", "ended");
+  pushEvent("🏁 Match ended by Host.");
+  closeModal("hostDrawerModal");
+}
+
+function showMatchEnded(data) {
+  const r = data.scores?.red || 0, b = data.scores?.blue || 0;
+  document.getElementById("endWinnerTitle").textContent = r > b ? "TEAM RED WINS!" : (b > r ? "TEAM BLUE WINS!" : "DRAW MATCH!");
+  document.getElementById("endWinnerStats").textContent = `Final Score — Team Red: ${r} pts · Team Blue: ${b} pts`;
+  document.getElementById("matchEndModal").classList.add("open");
+}
+
+function switchGameTab(tab, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.getElementById("pane-" + tab).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  if (tab === "map" && gameMap) setTimeout(() => gameMap.invalidateSize(), 60);
+}
+
+function leaveRoomConfirm() {
+  if (confirm("Leave this room?")) leaveRoomImmediate();
+}
+function leaveRoomImmediate() {
+  if (roomListenerRef) { roomListenerRef.off(); roomListenerRef = null; }
+  if (gameTickTimer) clearInterval(gameTickTimer);
+  if (botMoveTimer) clearInterval(botMoveTimer);
+  myRoomCode = null; roomData = null; isHost = false;
+  clearSavedSession();
+  showScreen("scr-home");
+}
+
+initApp();
+</script>
+</body>
+</html>
