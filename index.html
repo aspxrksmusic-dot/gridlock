@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#090B10" />
-<title>GRIDLOCK — Real-Life GPS Manhunt</title>
+<title>GRIDLOCK V2 — Real-Life GPS Manhunt</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 <style>
@@ -53,13 +53,14 @@
     transition: transform 0.1s, opacity 0.15s;
   }
   .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-full { width: 100%; }
   .btn-amber { background: var(--amber); border-color: var(--amber); color: #090B10; }
   .btn-red { background: var(--red); border-color: var(--red); color: #FFF; }
   .btn-blue { background: var(--blue); border-color: var(--blue); color: #090B10; }
   .btn-green { background: var(--green); border-color: var(--green); color: #06281E; }
+  .btn-purple { background: var(--purple); border-color: var(--purple); color: #FFF; }
   .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
-  .btn-ghost { background: transparent; }
 
   .input, .select {
     width: 100%; background: var(--panel-2); border: 1px solid var(--border);
@@ -72,6 +73,7 @@
   }
   .row { display: flex; gap: 8px; align-items: center; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .pill {
     display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
     font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
@@ -80,10 +82,12 @@
   .pill-blue { background: rgba(56,189,248,0.18); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.4); }
   .pill-amber { background: rgba(245,158,11,0.18); color: #FCD34D; border: 1px solid rgba(245,158,11,0.4); }
   .pill-green { background: rgba(16,185,129,0.18); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.4); }
+  .pill-purple { background: rgba(168,85,247,0.2); color: #D8B4FE; border: 1px solid rgba(168,85,247,0.45); }
   body.daylight .pill-red { color: #B91C1C; }
   body.daylight .pill-blue { color: #0369A1; }
   body.daylight .pill-amber { color: #B45309; }
   body.daylight .pill-green { color: #047857; }
+  body.daylight .pill-purple { color: #6B21A8; }
 
   /* TOP BAR */
   .topbar {
@@ -96,20 +100,16 @@
   }
 
   /* HOME SCREEN */
-  .hero {
-    text-align: center; padding: 22px 12px 14px;
-  }
+  .hero { text-align: center; padding: 20px 12px 12px; }
   .hero h1 { font-size: 28px; font-weight: 900; letter-spacing: 2px; margin-top: 8px; }
   .hero p { color: var(--muted); font-size: 13px; margin-top: 5px; line-height: 1.45; }
 
   /* SETUP MAP */
   #setupMap {
-    width: 100%; height: 320px; border-radius: 10px; border: 1px solid var(--border);
+    width: 100%; height: 290px; border-radius: 10px; border: 1px solid var(--border);
     background: #0D111A; z-index: 1;
   }
-  .tool-bar {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;
-  }
+  .tool-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
   .tool-btn {
     padding: 8px 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
     font-size: 11px; font-weight: 800; cursor: pointer; text-align: center; line-height: 1.25;
@@ -132,11 +132,11 @@
   #gameMap { flex: 1; width: 100%; height: 100%; background: #0D111A; z-index: 1; }
   .map-floating-top {
     position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500;
-    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 6px;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 6px; flex-wrap: wrap;
   }
   .map-floating-top > * { pointer-events: auto; }
   .map-pill {
-    background: rgba(15, 19, 30, 0.9); color: #FFF; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(15, 19, 30, 0.92); color: #FFF; border: 1px solid rgba(255,255,255,0.16);
     backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
     box-shadow: 0 4px 14px rgba(0,0,0,0.4);
   }
@@ -151,6 +151,23 @@
     background: rgba(15, 19, 30, 0.92); color: #FFF; font-size: 17px; cursor: pointer;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
   }
+
+  /* V2 PROXIMITY RED VIGNETTE & CHAOS BANNER */
+  #dangerVignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 450;
+    transition: box-shadow 0.3s ease;
+  }
+  #dangerVignette.active { animation: redHeartbeat 1.05s infinite; }
+  @keyframes redHeartbeat {
+    0%, 100% { box-shadow: inset 0 0 55px rgba(239,68,68,0.25); }
+    50%      { box-shadow: inset 0 0 120px rgba(239,68,68,0.78); }
+  }
+  .chaos-banner {
+    background: linear-gradient(90deg, #7F1D1D, #DC2626, #7F1D1D);
+    color: #FFF; padding: 7px 12px; font-weight: 900; font-size: 12px;
+    text-align: center; display: none; flex-shrink: 0; letter-spacing: 0.6px;
+  }
+  .chaos-banner.show { display: block; }
 
   .bottom-nav {
     height: 60px; background: var(--panel); border-top: 1px solid var(--border);
@@ -174,11 +191,13 @@
   .p-dot.blue { background: #0284C7; border-radius: 5px; transform: rotate(45deg); }
   .p-dot.blue span { transform: rotate(-45deg); display: block; }
   .p-dot.jailed { background: #D97706; border-radius: 50%; border-color: #FEF3C7; }
-  .p-dot.flipped { box-shadow: 0 0 0 3px #F59E0B, 0 2px 10px rgba(0,0,0,0.7); }
+  .p-dot.vip { box-shadow: 0 0 0 3px #F59E0B, 0 0 14px #F59E0B; }
+  .p-dot.flipped { box-shadow: 0 0 0 3px #A855F7, 0 2px 10px rgba(0,0,0,0.7); }
   .p-dot.sos { background: #DC2626; border-radius: 50%; animation: pulseSos 0.8s infinite; }
   .p-dot.me { box-shadow: 0 0 0 3px #10B981, 0 2px 12px rgba(0,0,0,0.8); }
+  .p-dot.drop { background: #8B5CF6; border-radius: 6px; animation: pulseDrop 1.2s infinite; }
   .p-label {
-    margin-top: 3px; background: rgba(9,11,16,0.88); color: #FFF; padding: 1px 6px;
+    margin-top: 3px; background: rgba(9,11,16,0.9); color: #FFF; padding: 1px 6px;
     border-radius: 4px; font-size: 10px; font-weight: 800; white-space: nowrap;
     border: 1px solid rgba(255,255,255,0.18);
   }
@@ -187,13 +206,18 @@
     70% { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
     100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
   }
+  @keyframes pulseDrop {
+    0% { box-shadow: 0 0 0 0 rgba(168,85,247,0.85); }
+    70% { box-shadow: 0 0 0 14px rgba(168,85,247,0); }
+    100% { box-shadow: 0 0 0 0 rgba(168,85,247,0); }
+  }
 
-  /* DARK MAP FILTER (only in dark mode) */
+  /* DARK MAP FILTER */
   body:not(.daylight) .leaflet-tile-pane {
     filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
   }
 
-  /* CATCH CODE DISPLAY */
+  /* CATCH CODE & SOS */
   .otp-box {
     text-align: center; background: var(--panel-2); border: 2px dashed var(--amber);
     border-radius: 12px; padding: 16px; margin: 8px 0 12px;
@@ -202,8 +226,6 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 38px; font-weight: 900; letter-spacing: 10px; color: var(--amber);
   }
-
-  /* SOS HOLD BUTTON */
   .sos-btn {
     position: relative; overflow: hidden; background: rgba(239,68,68,0.16);
     border: 2px solid var(--red); color: #FCA5A5; padding: 13px; border-radius: 12px;
@@ -214,9 +236,9 @@
     background: rgba(239,68,68,0.55); transition: width 0.05s linear; pointer-events: none;
   }
 
-  /* MODALS */
+  /* MODALS & TOAST */
   .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 999;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 999;
     display: none; align-items: center; justify-content: center; padding: 16px;
   }
   .modal-bg.open { display: flex; }
@@ -224,31 +246,35 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
     width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto; padding: 18px;
   }
-
   .toast {
     position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
     background: #111827; color: #FFF; border: 1px solid var(--amber); padding: 9px 15px;
     border-radius: 999px; font-size: 12.5px; font-weight: 700; z-index: 1200;
-    opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 92vw; text-align: center;
     box-shadow: 0 8px 25px rgba(0,0,0,0.5);
   }
   .toast.show { opacity: 1; }
-
   .alert-banner {
     background: #DC2626; color: #FFF; padding: 8px 12px; font-weight: 800; font-size: 12.5px;
     text-align: center; display: none; flex-shrink: 0;
   }
   .alert-banner.show { display: block; }
+  .award-row {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; margin-bottom: 7px; text-align: left; font-size: 12.5px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
 </style>
 </head>
 <body>
 
 <div id="toast" class="toast"></div>
+<div id="dangerVignette"></div>
 
 <!-- ==================== SCREEN 1: HOME ==================== -->
 <div id="scr-home" class="screen active">
   <div class="topbar">
-    <div class="row"><span class="logo-badge">GRIDLOCK</span><span style="font-size:11px;color:var(--muted);font-weight:700;">v1.0 REAL GPS</span></div>
+    <div class="row"><span class="logo-badge">GRIDLOCK</span><span style="font-size:11px;color:var(--amber);font-weight:800;">V2 FINAL</span></div>
     <div class="row">
       <button class="btn btn-sm" onclick="toggleTheme()" id="themeBtnHome">☀️ Daylight</button>
       <button class="btn btn-sm" onclick="openFirebaseModal()">⚙️ Server</button>
@@ -258,8 +284,8 @@
   <div class="scroll-y" style="max-width:520px; width:100%; margin:0 auto;">
     <div class="hero">
       <span id="serverStatusPill" class="pill pill-amber">● LOCAL TEST MODE</span>
-      <h1>GRIDLOCK</h1>
-      <p>Real-life GPS Manhunt &amp; Team Tag for every phone browser. Host draws the circles on the real map — everyone's location pulses on the map together.</p>
+      <h1>GRIDLOCK V2</h1>
+      <p>Real-life GPS Manhunt with 15-Min Blitz, Tactical Gadgets, Air Drops, Chaos Events, VIP Bounty, Infection &amp; Live Battle Replay.</p>
     </div>
 
     <div class="card">
@@ -290,12 +316,12 @@
     </div>
 
     <div class="card">
-      <div style="font-weight:800; margin-bottom:6px;">How Real Multiplayer Works</div>
+      <div style="font-weight:800; margin-bottom:6px;">What's New in V2 Final</div>
       <div style="font-size:12.5px; color:var(--muted); line-height:1.55;">
-        • <b>Zero App Store Issues:</b> Opens in Chrome or Safari on any Android or iPhone.<br/>
-        • <b>Host Map Control:</b> Host taps the real map to set the Play Circle, Final Shrink Point, Jail &amp; No-Go zones.<br/>
-        • <b>Everyone on Map:</b> All players' positions update on the map every 5 min (or custom interval).<br/>
-        • <b>No Server Yet?</b> You can still click <b>Host a Match</b> right now to test the real GPS map + virtual friends locally!
+        • <b>15-Min Blitz Preset:</b> Fast headstart, 45s pulses, auto-shrink &amp; 25s Final Rush.<br/>
+        • <b>5 Real Synced Gadgets:</b> Ghost Cloak, Phantom Decoy, EMP Dome, UAV Sweep &amp; Tripwire Mine.<br/>
+        • <b>Air Drops &amp; Chaos Events:</b> Walk to purple Supply Drops for extra gadgets; survive Blood Moon &amp; Blind Radar.<br/>
+        • <b>MVP Awards &amp; Battle Replay:</b> Real GPS trails recorded and replayed at match end.
       </div>
     </div>
   </div>
@@ -305,18 +331,28 @@
 <div id="scr-setup" class="screen">
   <div class="topbar">
     <button class="btn btn-sm" onclick="showScreen('scr-home')">← Back</button>
-    <strong style="font-size:13.5px;">HOST ZONE &amp; MATCH SETUP</strong>
+    <strong style="font-size:13.5px;">HOST ZONE &amp; V2 SETUP</strong>
     <button class="btn btn-sm btn-green" onclick="locateSetupMap()">📍 My GPS</button>
   </div>
 
   <div class="scroll-y" style="max-width:640px; width:100%; margin:0 auto;">
+    <div class="card" style="border-color:var(--purple); background:rgba(168,85,247,0.08);">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong style="color:#D8B4FE;">⚡ 15-Minute Fast Blitz Preset</strong>
+          <div style="font-size:11.5px; color:var(--muted);">15m match • 2m headstart • 45s pings • Auto-shrink • Mid-match Chaos</div>
+        </div>
+        <button class="btn btn-sm btn-purple" onclick="applyBlitzPreset()">Apply Blitz</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="row" style="margin-bottom:8px;">
-        <input id="placeSearchInput" class="input" placeholder="Search town, park, or ground (e.g. Polytechnic Ground)..." />
+        <input id="placeSearchInput" class="input" placeholder="Search town, park, or ground..." />
         <button class="btn btn-sm btn-amber" onclick="searchPlaceOnSetupMap()">Search</button>
       </div>
 
-      <label class="lbl">Tap a tool, then tap anywhere on the map to place it:</label>
+      <label class="lbl">Tap a tool, then tap anywhere on the map:</label>
       <div class="tool-bar">
         <button class="tool-btn active" id="tool-play" onclick="setSetupTool('play')">🟢 Play<br/>Circle</button>
         <button class="tool-btn" id="tool-final" onclick="setSetupTool('final')">🎯 Final<br/>Point</button>
@@ -333,7 +369,6 @@
         </div>
         <input id="setupRadiusSlider" type="range" min="150" max="3000" step="50" value="500" style="width:100%; accent-color:var(--amber);" oninput="updateSetupRadius(this.value)" />
       </div>
-
       <div id="nogoListRow" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;"></div>
     </div>
 
@@ -342,18 +377,42 @@
         <div>
           <label class="lbl">Game Mode</label>
           <select id="cfgMode" class="select">
-            <option value="dual">Dual Hunt (Red vs Blue)</option>
+            <option value="dual" selected>Dual Hunt (Red vs Blue)</option>
             <option value="classic">Classic Manhunt (Red Hunts Blue)</option>
+            <option value="vip">👑 Most Wanted (VIP Bounty)</option>
+            <option value="infection">☣️ Infection (1 Hunter vs All)</option>
           </select>
         </div>
         <div>
           <label class="lbl">Ping / Reveal Interval</label>
           <select id="cfgPingInterval" class="select">
-            <option value="300" selected>Every 5 Minutes</option>
-            <option value="180">Every 3 Minutes</option>
-            <option value="120">Every 2 Minutes</option>
+            <option value="45">Every 45 Sec (Blitz)</option>
             <option value="60">Every 1 Minute</option>
+            <option value="120">Every 2 Minutes</option>
+            <option value="180">Every 3 Minutes</option>
+            <option value="300" selected>Every 5 Minutes</option>
             <option value="20">Every 20 Sec (Fast Test)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="lbl">Match Duration</label>
+          <select id="cfgDuration" class="select">
+            <option value="15">15 Minutes (Blitz)</option>
+            <option value="30">30 Minutes</option>
+            <option value="45">45 Minutes</option>
+            <option value="60" selected>60 Minutes</option>
+            <option value="90">90 Minutes</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Head Start Time</label>
+          <select id="cfgHeadStart" class="select">
+            <option value="0">No Head Start (Instant)</option>
+            <option value="120">2 Minutes (Blitz)</option>
+            <option value="300" selected>5 Minutes</option>
           </select>
         </div>
       </div>
@@ -375,26 +434,6 @@
         </div>
       </div>
 
-      <div class="grid-2" style="margin-bottom:10px;">
-        <div>
-          <label class="lbl">Match Duration</label>
-          <select id="cfgDuration" class="select">
-            <option value="30">30 Minutes</option>
-            <option value="45">45 Minutes</option>
-            <option value="60" selected>60 Minutes</option>
-            <option value="90">90 Minutes</option>
-          </select>
-        </div>
-        <div>
-          <label class="lbl">Head Start Time</label>
-          <select id="cfgHeadStart" class="select">
-            <option value="0">No Head Start (Instant)</option>
-            <option value="120">2 Minutes</option>
-            <option value="300" selected>5 Minutes</option>
-          </select>
-        </div>
-      </div>
-
       <div class="grid-2">
         <div>
           <label class="lbl">Catch Rule</label>
@@ -405,12 +444,10 @@
           </select>
         </div>
         <div>
-          <label class="lbl">Max Team Flips / Team</label>
-          <select id="cfgMaxFlips" class="select">
-            <option value="1">1 Flip Max</option>
-            <option value="2" selected>2 Flips Max</option>
-            <option value="3">3 Flips Max</option>
-            <option value="99">Unlimited</option>
+          <label class="lbl">V2 Chaos &amp; Gadgets</label>
+          <select id="cfgV2Features" class="select">
+            <option value="on" selected>Enabled (Gadgets + Chaos + Drops)</option>
+            <option value="off">Classic Pure Tag Only</option>
           </select>
         </div>
       </div>
@@ -460,8 +497,8 @@
     <div id="hostLobbyControls" class="card" style="display:none;">
       <div style="font-weight:800; margin-bottom:8px;">Host Controls</div>
       <div class="row" style="margin-bottom:8px;">
-        <button class="btn btn-sm btn-full" onclick="addTestBotPlayer()">+ Add Test Bot (Local Test)</button>
-        <button class="btn btn-sm btn-full" onclick="openSetupToEditZone()">🗺️ Edit Circle</button>
+        <button class="btn btn-sm btn-full" onclick="addTestBotPlayer()">+ Add Test Bot</button>
+        <button class="btn btn-sm btn-full" onclick="openSetupToEditZone()">🗺️ Edit Setup</button>
       </div>
       <button class="btn btn-amber btn-full" style="padding:13px; font-size:15px;" onclick="hostStartMatch()">▶ START MATCH</button>
     </div>
@@ -475,6 +512,7 @@
 <!-- ==================== SCREEN 4: LIVE GAME ==================== -->
 <div id="scr-game" class="screen">
   <div id="sosBanner" class="alert-banner">🚨 SOS ALERT</div>
+  <div id="chaosBanner" class="chaos-banner">🔥 CHAOS EVENT ACTIVE</div>
 
   <div class="hud-strip">
     <div>
@@ -499,13 +537,17 @@
     <div id="pane-map" class="tab-pane active">
       <div class="map-floating-top">
         <div class="map-pill" id="mapScorePill">🔴 0 · 🔵 0</div>
+        <div class="map-pill" id="mapTimeLeftPill">⏱ 15:00</div>
         <div class="map-pill" id="mapZonePill">Zone: 500m</div>
       </div>
 
       <div id="gameMap"></div>
 
       <div class="map-floating-bottom">
-        <button class="btn btn-amber" style="border-radius:999px; box-shadow:0 4px 16px rgba(0,0,0,0.5);" onclick="manualSendPing()">📡 Ping Now</button>
+        <div class="row" style="gap:6px;">
+          <button class="btn btn-amber btn-sm" style="border-radius:999px; box-shadow:0 4px 16px rgba(0,0,0,0.5);" onclick="manualSendPing()">📡 Ping</button>
+          <button class="btn btn-purple btn-sm" id="mapGadgetBtn" style="border-radius:999px; box-shadow:0 4px 16px rgba(0,0,0,0.5);" onclick="openGadgetModal()">⚡ Gadgets</button>
+        </div>
         <div class="fab-col">
           <button class="fab" onclick="fitAllOnGameMap()" title="Show Everyone & Circle">🎯</button>
           <button class="fab" onclick="centerOnMeGameMap()" title="Center on My GPS">📍</button>
@@ -513,22 +555,33 @@
       </div>
     </div>
 
-    <!-- TAB 2: TEXT RADAR (LOW-DATA COMPASS + QUICK SIGNALS) -->
+    <!-- TAB 2: TEXT RADAR, GADGETS & QUICK TAUNTS -->
     <div id="pane-radar" class="tab-pane">
       <div class="scroll-y">
+        <div class="card" id="radarGadgetCard">
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <label class="lbl" style="margin:0;">Tactical Gadgets (Live Synced)</label>
+            <span style="font-size:11px; color:var(--purple); font-weight:700;">Walk to 📦 Drops to refill</span>
+          </div>
+          <div class="grid-3" id="radarGadgetButtons"></div>
+        </div>
+
         <div class="card">
-          <label class="lbl">1-Tap Team Quick Signal (No Typing Needed)</label>
-          <div class="grid-2">
-            <button class="btn btn-sm" onclick="sendQuickSignal('👀 Spotted Enemy near me!')">👀 Spotted Enemy</button>
-            <button class="btn btn-sm" onclick="sendQuickSignal('🔓 Heading to Jail to rescue!')">🔓 Heading to Jail</button>
-            <button class="btn btn-sm" onclick="sendQuickSignal('🏃 Chasing target!')">🏃 Chasing</button>
-            <button class="btn btn-sm" onclick="sendQuickSignal('🤫 Holding / Hiding')">🤫 Hiding</button>
+          <label class="lbl">1-Tap Squad Signals &amp; Taunts</label>
+          <div class="grid-3">
+            <button class="btn btn-sm" onclick="sendQuickSignal('👀 I see you!')">👀 I see you</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🏃 Behind me!')">🏃 Behind me</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🔓 Cover Jail!')">🔓 Cover Jail</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('😂 Missed me!')">😂 Missed!</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('👑 Protect VIP!')">👑 Protect VIP</button>
+            <button class="btn btn-sm" onclick="sendQuickSignal('🤫 Holding spot')">🤫 Holding</button>
           </div>
         </div>
+
         <div class="card">
           <div class="row" style="justify-content:space-between; margin-bottom:8px;">
             <strong>All Players Radar (Distance &amp; Bearing)</strong>
-            <span style="font-size:11px; color:var(--muted);">Works on slow 4G</span>
+            <span style="font-size:11px; color:var(--muted);">Works during Blind Radar</span>
           </div>
           <div id="textRadarList"></div>
         </div>
@@ -608,9 +661,20 @@
 
   <div class="bottom-nav">
     <button class="nav-btn active" onclick="switchGameTab('map', this)"><span class="ic">🗺️</span>Map</button>
-    <button class="nav-btn" onclick="switchGameTab('radar', this)"><span class="ic">📡</span>Radar</button>
-    <button class="nav-btn" onclick="switchGameTab('catch', this)"><span class="ic">🔐</span>Catch / Jail</button>
-    <button class="nav-btn" onclick="switchGameTab('feed', this)"><span class="ic">📋</span>Feed / SOS</button>
+    <button class="nav-btn" onclick="switchGameTab('radar', this)"><span class="ic">📡</span>Radar/V2</button>
+    <button class="nav-btn" onclick="switchGameTab('catch', this)"><span class="ic">🔐</span>Catch/Jail</button>
+    <button class="nav-btn" onclick="switchGameTab('feed', this)"><span class="ic">📋</span>Feed/SOS</button>
+  </div>
+</div>
+
+<!-- ==================== MODAL: GADGETS QUICK DRAWER ==================== -->
+<div id="gadgetModal" class="modal-bg">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+      <h3>⚡ Tactical Gadgets</h3>
+      <button class="btn btn-sm" onclick="closeModal('gadgetModal')">Close</button>
+    </div>
+    <div id="modalGadgetList" style="display:flex; flex-direction:column; gap:8px;"></div>
   </div>
 </div>
 
@@ -642,11 +706,13 @@
       <button class="btn btn-sm" onclick="closeModal('hostDrawerModal')">Close</button>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button class="btn btn-amber btn-full" onclick="hostForcePulseNow()">📡 Trigger Global Location Pulse Now</button>
-      <button class="btn btn-blue btn-full" onclick="hostShrinkZoneNext()">⭕ Shrink Play Zone to Next Stage</button>
-      <button class="btn btn-full" onclick="hostMoveCircleToMyGps()">📍 Move Play Circle to My Current GPS</button>
-      <button class="btn btn-full" id="btnHostPause" onclick="hostTogglePause()">⏸ Pause / Resume Match</button>
-      <button class="btn btn-red btn-full" onclick="hostEndMatch()">🏁 End Match &amp; Show Results</button>
+      <button class="btn btn-amber btn-full" onclick="hostForcePulseNow()">📡 Trigger Global Pulse Now</button>
+      <button class="btn btn-red btn-full" onclick="hostTriggerChaos()">🔥 Trigger Random Chaos Event</button>
+      <button class="btn btn-purple btn-full" onclick="hostSpawnAirDrop()">📦 Spawn Supply Air Drop on Map</button>
+      <button class="btn btn-blue btn-full" onclick="hostShrinkZoneNext()">⭕ Shrink Play Zone Next Stage</button>
+      <button class="btn btn-full" onclick="hostMoveCircleToMyGps()">📍 Move Play Circle to My GPS</button>
+      <button class="btn btn-full" onclick="hostTogglePause()">⏸ Pause / Resume Match</button>
+      <button class="btn btn-red btn-full" onclick="hostEndMatch()">🏁 End Match &amp; Show MVP + Replay</button>
     </div>
   </div>
 </div>
@@ -659,7 +725,7 @@
       <button class="btn btn-sm" onclick="closeModal('firebaseModal')">Close</button>
     </div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.45;">
-      Paste your free <b>Firebase Realtime Database</b> config JSON below to enable live cross-phone multiplayer. Leave empty to stay in Local Test Mode.
+      Paste your <b>Firebase Web App Config</b> JSON (with <code>apiKey</code> &amp; <code>databaseURL</code>) to enable live multiplayer.
     </p>
     <textarea id="firebaseConfigInput" class="input" rows="7" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://YOUR-DB.firebasedatabase.app","projectId":"..."}' style="font-family:monospace; font-size:12px; margin-bottom:10px;"></textarea>
     <div class="row">
@@ -669,13 +735,26 @@
   </div>
 </div>
 
-<!-- ==================== MODAL: MATCH ENDED ==================== -->
+<!-- ==================== MODAL: MATCH ENDED, MVP AWARDS & BATTLE REPLAY ==================== -->
 <div id="matchEndModal" class="modal-bg">
   <div class="modal-card" style="text-align:center;">
-    <div style="font-size:34px;">🏆</div>
-    <h2 id="endWinnerTitle" style="margin:6px 0; color:var(--amber);">MATCH OVER</h2>
-    <p id="endWinnerStats" style="font-size:13px; color:var(--muted); margin-bottom:14px;"></p>
-    <button class="btn btn-amber btn-full" onclick="closeModal('matchEndModal'); leaveRoomImmediate();">Back to Home</button>
+    <div style="font-size:32px;">🏆</div>
+    <h2 id="endWinnerTitle" style="margin:4px 0; color:var(--amber);">MATCH OVER</h2>
+    <p id="endWinnerStats" style="font-size:13px; color:var(--muted); margin-bottom:12px;"></p>
+
+    <div id="mvpAwardsList" style="margin-bottom:12px;"></div>
+
+    <div style="background:#050811; border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:12px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+        <strong style="font-size:12px; color:var(--blue);">🎬 REAL GPS BATTLE REPLAY</strong>
+        <span id="replayFrameLabel" style="font-size:11px; color:var(--muted);">Pulse 0 / 0</span>
+      </div>
+      <canvas id="replayCanvas" width="340" height="220" style="width:100%; border-radius:8px; background:#020617;"></canvas>
+      <input id="replayScrubber" type="range" min="0" max="0" value="0" style="width:100%; margin-top:6px; accent-color:var(--blue);" oninput="drawReplayFrame(Number(this.value))" />
+      <button class="btn btn-sm btn-blue btn-full" style="margin-top:6px;" onclick="toggleReplayPlayback()" id="btnReplayPlay">▶ Play Battle Replay</button>
+    </div>
+
+    <button class="btn btn-amber btn-full" onclick="stopReplayPlayback(); closeModal('matchEndModal'); leaveRoomImmediate();">Back to Home</button>
   </div>
 </div>
 
@@ -684,40 +763,24 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 // =========================================================================
-// PASTE YOUR FIREBASE CONFIG HERE ONCE BEFORE DEPLOYING TO NETLIFY/GITHUB!
-// Then your friends NEVER need to set up anything — just open link & play.
+// PASTE YOUR FIREBASE WEB APP CONFIG HERE (from Firebase Project Settings)
+// Example:
+// const BUILTIN_FIREBASE_CONFIG = {
+//   apiKey: "AIza...",
+//   authDomain: "gridlock-game.firebaseapp.com",
+//   databaseURL: "https://gridlock-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+//   projectId: "gridlock-game",
+//   storageBucket: "gridlock-game.appspot.com",
+//   messagingSenderId: "123456",
+//   appId: "1:123456:web:abcdef"
+// };
 // =========================================================================
-const BUILTIN_FIREBASE_CONFIG = {
-  "rules": {
-    "rooms": {
-      "$roomCode": {
-        ".read": "now < 1802735999000",
-        ".write": "now < 1802735999000",
-        "players": {
-          "$playerId": {
-            ".validate": "newData.hasChildren(['name', 'currentTeam'])"
-          }
-        }
-      }
-    }
-  }
-};
-/* Example:
-const BUILTIN_FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "gridlock-game.firebaseapp.com",
-  databaseURL: "https://gridlock-game-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "gridlock-game",
-  storageBucket: "gridlock-game.appspot.com",
-  messagingSenderId: "123456",
-  appId: "1:123456:web:abcdef"
-};
-*/
+const BUILTIN_FIREBASE_CONFIG = null;
 
-const SESSION_KEY = "gridlock_v1_session";
-const FB_CFG_KEY = "gridlock_v1_fb_config";
+const SESSION_KEY = "gridlock_v2_session";
+const FB_CFG_KEY = "gridlock_v2_fb_config";
 
-// State
+// Core State
 let db = null;
 let isFirebaseLive = false;
 let serverOffsetMs = 0;
@@ -725,15 +788,16 @@ let serverOffsetMs = 0;
 let myPlayerId = "p_" + Math.random().toString(36).slice(2, 9);
 let myRoomCode = null;
 let isHost = false;
-let roomData = null; // Live synced object (Firebase or local mirror)
+let roomData = null;
 let roomListenerRef = null;
 
-// Real GPS State
+// Real GPS & Wake Lock
 let myGps = { lat: null, lng: null, accuracy: null, updatedAt: 0 };
+let lastDistGps = null;
 let gpsWatchId = null;
 let wakeLockObj = null;
 
-// Setup Map State
+// Setup Map
 let setupMap = null;
 let setupTool = "play";
 let setupDraft = {
@@ -745,36 +809,50 @@ let setupDraft = {
 };
 let setupLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
 
-// Game Map State
+// Game Map
 let gameMap = null;
-let gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+let gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [], emps: [], drops: [], mines: [] };
 let playerMarkers = {};
 let fuzzyCircles = {};
+let decoyMarkers = {};
 let lastRenderedCycle = -1;
 let gameTickTimer = null;
 let botMoveTimer = null;
+let uavRevealUntil = 0;
+let uavTargetId = null;
 
-// Catch Lockout & Pending Choice
+// Catch & SOS
 let wrongCatchAttempts = 0;
 let catchLockoutUntil = 0;
 let pendingCatchTargetId = null;
-
-// SOS Hold Timer
 let sosInterval = null;
 let sosProgress = 0;
+
+// Replay Playback
+let replayTimer = null;
+
+const GADGET_DEFS = {
+  cloak: { icon: "👻", name: "Ghost Cloak", desc: "Hide your pin from enemies for 45s" },
+  decoy: { icon: "🎭", name: "Phantom Decoy", desc: "Drop a fake pin ~180m away for 60s" },
+  emp:   { icon: "⚡", name: "EMP Dome", desc: "160m jammer zone blurring enemy pins for 60s" },
+  uav:   { icon: "📡", name: "UAV Sweep", desc: "Reveal closest enemy live for 12s" },
+  mine:  { icon: "🚨", name: "Tripwire Mine", desc: "30m invisible sensor alerts team when crossed" }
+};
+
+const CHAOS_LIST = [
+  { id: "BLOOD_MOON", label: "🌕 BLOOD MOON — 25s Rapid Pulses (90s)!", durMs: 90000 },
+  { id: "BLIND_RADAR", label: "🕶️ BLIND RADAR — Enemy Map Pins Hidden (60s)!", durMs: 60000 },
+  { id: "DOUBLE_BOUNTY", label: "💰 DOUBLE BOUNTY — 2× Points on Catches & Rescues (90s)!", durMs: 90000 },
+  { id: "SUDDEN_JAILBREAK", label: "🔓 SUDDEN JAILBREAK — All Prisoners Freed!", durMs: 15000 }
+];
 
 // ==================== INIT & FIREBASE ====================
 function initApp() {
   initFirebaseIfConfigured();
-
-  // Check URL ?room=XXXX from WhatsApp invite link
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get("room");
-  if (urlRoom) {
-    document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
-  }
+  if (urlRoom) document.getElementById("joinCodeInput").value = urlRoom.toUpperCase();
 
-  // Saved name & session
   try {
     const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
     if (saved && saved.name) document.getElementById("homeName").value = saved.name;
@@ -783,6 +861,10 @@ function initApp() {
       document.getElementById("reconnectInfo").textContent = `Room ${saved.roomCode} as ${saved.name} (${saved.isHost ? "Host" : "Player"})`;
     }
   } catch(e) {}
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && roomData && roomData.status === "active") requestWakeLock();
+  });
 }
 
 function getEffectiveFirebaseConfig() {
@@ -802,15 +884,11 @@ function initFirebaseIfConfigured() {
       if (!firebase.apps.length) firebase.initializeApp(cfg);
       db = firebase.database();
       isFirebaseLive = true;
-      db.ref(".info/serverTimeOffset").on("value", snap => {
-        serverOffsetMs = snap.val() || 0;
-      });
+      db.ref(".info/serverTimeOffset").on("value", snap => { serverOffsetMs = snap.val() || 0; });
       pill.textContent = "● LIVE MULTIPLAYER CONNECTED";
       pill.className = "pill pill-green";
       return;
-    } catch(e) {
-      console.error("Firebase init failed:", e);
-    }
+    } catch(e) { console.error("Firebase init failed:", e); }
   }
   isFirebaseLive = false;
   db = null;
@@ -825,7 +903,6 @@ function openFirebaseModal() {
   document.getElementById("firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
   document.getElementById("firebaseModal").classList.add("open");
 }
-
 function saveFirebaseConfig() {
   const raw = document.getElementById("firebaseConfigInput").value.trim();
   if (!raw) { clearFirebaseConfig(); return; }
@@ -834,21 +911,17 @@ function saveFirebaseConfig() {
     if (!parsed.databaseURL) throw new Error("Missing databaseURL");
     localStorage.setItem(FB_CFG_KEY, JSON.stringify(parsed));
     closeModal("firebaseModal");
-    showToast("Saved! Reloading to connect...");
-    setTimeout(() => location.reload(), 600);
-  } catch(e) {
-    showToast("Invalid JSON — include databaseURL");
-  }
+    showToast("Saved! Reloading...");
+    setTimeout(() => location.reload(), 500);
+  } catch(e) { showToast("Invalid JSON — must include databaseURL"); }
 }
-
 function clearFirebaseConfig() {
   localStorage.removeItem(FB_CFG_KEY);
   closeModal("firebaseModal");
-  showToast("Switched to Local Test Mode");
-  setTimeout(() => location.reload(), 500);
+  setTimeout(() => location.reload(), 400);
 }
 
-// ==================== UI HELPERS ====================
+// ==================== HELPERS ====================
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
@@ -858,7 +931,8 @@ function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.add("show");
-  setTimeout(() => t.classList.remove("show"), 2500);
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), 2800);
 }
 function toggleTheme() {
   document.body.classList.toggle("daylight");
@@ -883,15 +957,11 @@ function playBeep(freq = 740, ms = 180) {
     osc.connect(g); g.connect(ctx.destination);
     osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, ms);
   } catch(e) {}
-  try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch(e) {}
+  try { if (navigator.vibrate) navigator.vibrate([100, 50, 100]); } catch(e) {}
 }
 async function requestWakeLock() {
-  try {
-    if ("wakeLock" in navigator) wakeLockObj = await navigator.wakeLock.request("screen");
-  } catch(e) {}
+  try { if ("wakeLock" in navigator) wakeLockObj = await navigator.wakeLock.request("screen"); } catch(e) {}
 }
-
-// Haversine distance (m) & bearing
 function distMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000, toRad = d => d * Math.PI / 180;
   const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
@@ -902,18 +972,30 @@ function bearingCompass(lat1, lng1, lat2, lng2) {
   const toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
   const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
   const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1));
-  const brng = (toDeg(Math.atan2(y, x)) + 360) % 360;
-  const dirs = ["N","NE","E","SE","S","SW","W","NW"];
-  return dirs[Math.round(brng / 45) % 8];
+  return ["N","NE","E","SE","S","SW","W","NW"][Math.round(((toDeg(Math.atan2(y, x)) + 360) % 360) / 45) % 8];
 }
 function offsetLatLng(lat, lng, distM, deg) {
   const rad = deg * Math.PI / 180;
-  const dLat = (distM * Math.cos(rad)) / 111320;
-  const dLng = (distM * Math.sin(rad)) / (111320 * Math.cos(lat * Math.PI / 180));
-  return { lat: lat + dLat, lng: lng + dLng };
+  return {
+    lat: lat + (distM * Math.cos(rad)) / 111320,
+    lng: lng + (distM * Math.sin(rad)) / (111320 * Math.cos(lat * Math.PI / 180))
+  };
+}
+function formatMMSS(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// ==================== HOST MAP SETUP ====================
+// ==================== HOST SETUP & 15-MIN BLITZ PRESET ====================
+function applyBlitzPreset() {
+  document.getElementById("cfgDuration").value = "15";
+  document.getElementById("cfgHeadStart").value = "120";
+  document.getElementById("cfgPingInterval").value = "45";
+  document.getElementById("cfgV2Features").value = "on";
+  playBeep(920, 140);
+  showToast("⚡ 15-Min Blitz Preset applied!");
+}
+
 function openHostSetup() {
   const name = document.getElementById("homeName").value.trim();
   if (!name) { showToast("Enter your player name first!"); document.getElementById("homeName").focus(); return; }
@@ -921,23 +1003,16 @@ function openHostSetup() {
   setTimeout(() => {
     if (!setupMap) {
       setupMap = L.map("setupMap", { zoomControl: true }).setView([setupDraft.center.lat, setupDraft.center.lng], 5);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: "© OpenStreetMap"
-      }).addTo(setupMap);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(setupMap);
       setupMap.on("click", onSetupMapTap);
-    } else {
-      setupMap.invalidateSize();
-    }
+    } else setupMap.invalidateSize();
     locateSetupMap(true);
     drawSetupLayers();
   }, 80);
 }
 
 function locateSetupMap(silent = false) {
-  if (!navigator.geolocation) {
-    if (!silent) showToast("Geolocation unavailable — tap map manually");
-    return;
-  }
+  if (!navigator.geolocation) { if (!silent) showToast("Geolocation unavailable"); return; }
   navigator.geolocation.getCurrentPosition(pos => {
     const { latitude, longitude, accuracy } = pos.coords;
     myGps = { lat: latitude, lng: longitude, accuracy, updatedAt: nowServer() };
@@ -947,9 +1022,7 @@ function locateSetupMap(silent = false) {
     if (setupMap) setupMap.setView([latitude, longitude], 15);
     drawSetupLayers();
     if (!silent) showToast("Centered play circle on your GPS!");
-  }, () => {
-    if (!silent) showToast("Allow GPS or search your town above");
-  }, { enableHighAccuracy: true, timeout: 10000 });
+  }, () => { if (!silent) showToast("Allow GPS or search your town above"); }, { enableHighAccuracy: true, timeout: 10000 });
 }
 
 async function searchPlaceOnSetupMap() {
@@ -967,12 +1040,8 @@ async function searchPlaceOnSetupMap() {
       setupMap.setView([lat, lng], 15);
       drawSetupLayers();
       showToast("Moved circle to: " + data[0].display_name.split(",")[0]);
-    } else {
-      showToast("Place not found — try adding city/state");
-    }
-  } catch(e) {
-    showToast("Search failed — pan & tap the map directly");
-  }
+    } else showToast("Place not found — try adding city/state");
+  } catch(e) { showToast("Search failed — tap map directly"); }
 }
 
 function setSetupTool(tool) {
@@ -987,30 +1056,17 @@ function onSetupMapTap(e) {
     setupDraft.center = pt;
     if (!setupDraft.finalCenter) setupDraft.finalCenter = pt;
     if (!setupDraft.jail) setupDraft.jail = offsetLatLng(pt.lat, pt.lng, 80, 45);
-    showToast("Play Circle moved!");
-  } else if (setupTool === "final") {
-    setupDraft.finalCenter = pt;
-    showToast("Final Shrink Point set!");
-  } else if (setupTool === "jail") {
-    setupDraft.jail = pt;
-    showToast("Jail Zone placed!");
-  } else if (setupTool === "nogo") {
-    setupDraft.nogoZones.push({ lat: pt.lat, lng: pt.lng, radiusM: 55 });
-    showToast("No-Go Red Zone added!");
-  }
+  } else if (setupTool === "final") setupDraft.finalCenter = pt;
+  else if (setupTool === "jail") setupDraft.jail = pt;
+  else if (setupTool === "nogo") setupDraft.nogoZones.push({ lat: pt.lat, lng: pt.lng, radiusM: 55 });
   drawSetupLayers();
 }
-
 function updateSetupRadius(val) {
   setupDraft.radiusM = Number(val);
   document.getElementById("radiusValLabel").textContent = `${val} m`;
   drawSetupLayers();
 }
-
-function removeNoGo(idx) {
-  setupDraft.nogoZones.splice(idx, 1);
-  drawSetupLayers();
-}
+function removeNoGo(idx) { setupDraft.nogoZones.splice(idx, 1); drawSetupLayers(); }
 
 function drawSetupLayers() {
   if (!setupMap) return;
@@ -1041,19 +1097,30 @@ function drawSetupLayers() {
   const nogoRow = document.getElementById("nogoListRow");
   nogoRow.innerHTML = "";
   setupDraft.nogoZones.forEach((z, idx) => {
-    const c = L.circle([z.lat, z.lng], {
+    setupLayers.nogos.push(L.circle([z.lat, z.lng], {
       radius: z.radiusM, color: "#EF4444", weight: 2, fillColor: "#EF4444", fillOpacity: 0.25
-    }).addTo(setupMap);
-    setupLayers.nogos.push(c);
+    }).addTo(setupMap));
     nogoRow.innerHTML += `<button class="btn btn-sm" style="border-color:var(--red);color:#FCA5A5;" onclick="removeNoGo(${idx})">⛔ No-Go #${idx+1} ✕</button>`;
   });
 }
 
 // ==================== ROOM CREATION, JOIN & SYNC ====================
+function makePlayerObj(id, name, team, lat, lng, isBot = false) {
+  return {
+    id, name, originalTeam: team, currentTeam: team,
+    status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
+    isBot, isVip: false, cloakUntil: 0,
+    gadgets: { cloak: 1, decoy: 1, emp: 1, uav: 1, mine: 1 },
+    stats: { catches: 0, rescues: 0, decoys: 0, distM: 0 },
+    liveLoc: { lat, lng, accuracy: 15, ts: nowServer() },
+    pingLoc: { lat, lng, accuracy: 15, ts: nowServer() }
+  };
+}
+
 function createHostedRoom() {
   const name = document.getElementById("homeName").value.trim() || "Host";
-  const isEditingExisting = !!(myRoomCode && roomData && isHost);
-  const code = isEditingExisting ? myRoomCode : randCode(4);
+  const isEditing = !!(myRoomCode && roomData && isHost);
+  const code = isEditing ? myRoomCode : randCode(4);
 
   const config = {
     mode: document.getElementById("cfgMode").value,
@@ -1063,7 +1130,8 @@ function createHostedRoom() {
     durationMin: Number(document.getElementById("cfgDuration").value),
     headStartSec: Number(document.getElementById("cfgHeadStart").value),
     catchRule: document.getElementById("cfgCatchRule").value,
-    maxFlipsPerTeam: Number(document.getElementById("cfgMaxFlips").value),
+    v2Enabled: document.getElementById("cfgV2Features").value === "on",
+    maxFlipsPerTeam: 2,
     zoneCenter: setupDraft.center,
     zoneRadiusM: setupDraft.radiusM,
     currentRadiusM: setupDraft.radiusM,
@@ -1073,10 +1141,10 @@ function createHostedRoom() {
     nogoZones: setupDraft.nogoZones || []
   };
 
-  if (isEditingExisting) {
+  if (isEditing) {
     updateRoomField("config", config);
     showScreen("scr-lobby");
-    showToast("Updated Play Zone & Rules!");
+    showToast("Updated Zone & V2 Settings!");
     return;
   }
 
@@ -1092,19 +1160,15 @@ function createHostedRoom() {
     config,
     scores: { red: 0, blue: 0 },
     flipsUsed: { red: 0, blue: 0 },
-    timing: { matchStartAt: 0, matchEndAt: 0, headStartEndAt: 0, nextPingAt: 0, cycle: 0, pausedAt: 0 },
-    players: {
-      [myPlayerId]: {
-        id: myPlayerId, name, originalTeam: "red", currentTeam: "red",
-        status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
-        isBot: false,
-        liveLoc: { lat: hostLat, lng: hostLng, accuracy: myGps.accuracy || 15, ts: nowServer() },
-        pingLoc: { lat: hostLat, lng: hostLng, accuracy: myGps.accuracy || 15, ts: nowServer() }
-      }
-    },
-    events: {
-      e0: { msg: `${name} created Room ${code}.`, ts: nowServer() }
-    }
+    timing: { matchStartAt: 0, matchEndAt: 0, headStartEndAt: 0, nextPingAt: 0, cycle: 0, nextAutoShrinkAt: 0, autoChaosDone: false },
+    chaosEvent: null,
+    decoys: {},
+    empDomes: {},
+    airDrops: {},
+    mines: {},
+    replay: {},
+    players: { [myPlayerId]: makePlayerObj(myPlayerId, name, "red", hostLat, hostLng, false) },
+    events: { e0: { msg: `${name} created Room ${code} (GRIDLOCK V2).`, ts: nowServer() } }
   };
 
   saveSession(name, code, true);
@@ -1127,12 +1191,7 @@ function joinExistingRoom() {
   const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
   if (!name) { showToast("Enter your name first!"); return; }
   if (code.length < 4) { showToast("Enter the 4-letter Room Code"); return; }
-
-  if (!isFirebaseLive) {
-    showToast("Connect Firebase Server first to join friends' rooms!");
-    openFirebaseModal();
-    return;
-  }
+  if (!isFirebaseLive) { showToast("Connect Firebase Server first!"); openFirebaseModal(); return; }
 
   db.ref("rooms/" + code).once("value").then(snap => {
     const r = snap.val();
@@ -1142,19 +1201,12 @@ function joinExistingRoom() {
     const players = Object.values(r.players || {});
     const redCnt = players.filter(p => p.currentTeam === "red").length;
     const blueCnt = players.filter(p => p.currentTeam === "blue").length;
-    const team = redCnt <= blueCnt ? "red" : "blue";
-    const startLat = myGps.lat || r.config.zoneCenter.lat;
-    const startLng = myGps.lng || r.config.zoneCenter.lng;
+    const team = r.config.mode === "infection" ? "blue" : (redCnt <= blueCnt ? "red" : "blue");
+    const lat = myGps.lat || r.config.zoneCenter.lat;
+    const lng = myGps.lng || r.config.zoneCenter.lng;
 
-    const playerObj = {
-      id: myPlayerId, name, originalTeam: team, currentTeam: team,
-      status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
-      isBot: false,
-      liveLoc: { lat: startLat, lng: startLng, accuracy: myGps.accuracy || 20, ts: nowServer() },
-      pingLoc: { lat: startLat, lng: startLng, accuracy: myGps.accuracy || 20, ts: nowServer() }
-    };
     saveSession(name, code, isHost);
-    db.ref(`rooms/${code}/players/${myPlayerId}`).set(playerObj).then(() => {
+    db.ref(`rooms/${code}/players/${myPlayerId}`).set(makePlayerObj(myPlayerId, name, team, lat, lng, false)).then(() => {
       pushEvent(`${name} joined Team ${team.toUpperCase()}.`);
       subscribeToRoom(code);
       startRealGpsWatcher();
@@ -1191,14 +1243,10 @@ function updateRoomField(path, value) {
 }
 
 function pushEvent(msg) {
-  const id = "ev_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-  updateRoomField("events/" + id, { msg, ts: nowServer() });
+  updateRoomField("events/ev_" + Date.now() + "_" + Math.floor(Math.random() * 999), { msg, ts: nowServer() });
 }
-
 function saveSession(name, roomCode, hostFlag) {
-  try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ name, roomCode, playerId: myPlayerId, isHost: hostFlag }));
-  } catch(e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ name, roomCode, playerId: myPlayerId, isHost: hostFlag })); } catch(e) {}
 }
 function clearSavedSession() {
   localStorage.removeItem(SESSION_KEY);
@@ -1207,25 +1255,18 @@ function clearSavedSession() {
 function attemptReconnect() {
   try {
     const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-    if (!saved) return;
-    if (!isFirebaseLive) { showToast("Reconnect requires Firebase multiplayer"); return; }
-    myPlayerId = saved.playerId;
-    myRoomCode = saved.roomCode;
-    isHost = saved.isHost;
-    subscribeToRoom(myRoomCode);
-    startRealGpsWatcher();
+    if (!saved || !isFirebaseLive) return;
+    myPlayerId = saved.playerId; myRoomCode = saved.roomCode; isHost = saved.isHost;
+    subscribeToRoom(myRoomCode); startRealGpsWatcher();
   } catch(e) {}
 }
 
-// ==================== LOBBY RENDER & ACTIONS ====================
+// ==================== LOBBY ====================
 function onRoomSnapshot(data) {
   if (!data) return;
   isHost = (data.hostId === myPlayerId);
-
   if (data.status === "lobby") {
-    if (!document.getElementById("scr-setup").classList.contains("active")) {
-      showScreen("scr-lobby");
-    }
+    if (!document.getElementById("scr-setup").classList.contains("active")) showScreen("scr-lobby");
     renderLobby(data);
   } else if (data.status === "headstart" || data.status === "active" || data.status === "paused") {
     if (!document.getElementById("scr-game").classList.contains("active")) {
@@ -1245,8 +1286,9 @@ function renderLobby(data) {
   document.getElementById("lobbyHeaderCode").textContent = "ROOM " + data.roomCode;
   document.getElementById("lobbyBigCode").textContent = data.roomCode;
   const c = data.config;
+  const modeNames = { dual: "Dual Hunt", classic: "Classic Manhunt", vip: "👑 Most Wanted VIP", infection: "☣️ Infection" };
   document.getElementById("lobbySummaryText").textContent =
-    `${c.mode === "dual" ? "Dual Hunt" : "Classic Manhunt"} · Zone ${c.zoneRadiusM}m · Ping every ${Math.round(c.pingIntervalSec/60*10)/10}m · ${c.visibility === "live_all" ? "Live All" : "All Shown on Pulse"}`;
+    `${modeNames[c.mode] || c.mode} · ${c.durationMin}m · Ping ${c.pingIntervalSec}s · Zone ${c.zoneRadiusM}m`;
 
   const players = Object.values(data.players || {});
   const reds = players.filter(p => p.currentTeam === "red");
@@ -1258,10 +1300,8 @@ function renderLobby(data) {
     <span>${p.name} ${p.id === data.hostId ? "👑" : ""} ${p.isBot ? "🤖" : ""}</span>
     ${isHost && p.id !== myPlayerId ? `<button class="btn btn-sm" style="padding:3px 7px;font-size:10px;" onclick="hostSwapPlayer('${p.id}')">Swap</button>` : ""}
   </div>`;
-
-  document.getElementById("lobbyRedList").innerHTML = reds.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players yet</div>`;
-  document.getElementById("lobbyBlueList").innerHTML = blues.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players yet</div>`;
-
+  document.getElementById("lobbyRedList").innerHTML = reds.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players</div>`;
+  document.getElementById("lobbyBlueList").innerHTML = blues.map(renderRow).join("") || `<div style="color:var(--muted);font-size:12px;">No players</div>`;
   document.getElementById("hostLobbyControls").style.display = isHost ? "block" : "none";
   document.getElementById("btnAutoBalance").style.display = isHost ? "inline-flex" : "none";
   document.getElementById("guestLobbyWait").style.display = isHost ? "none" : "block";
@@ -1279,16 +1319,16 @@ function hostSwapPlayer(pid) {
   updateRoomField(`players/${pid}/originalTeam`, next);
 }
 function autoBalanceTeams() {
-  const players = Object.values(roomData.players || {});
-  players.sort(() => Math.random() - 0.5).forEach((p, idx) => {
+  const players = Object.values(roomData.players || {}).sort(() => Math.random() - 0.5);
+  players.forEach((p, idx) => {
     const t = idx % 2 === 0 ? "red" : "blue";
     updateRoomField(`players/${p.id}/currentTeam`, t);
     updateRoomField(`players/${p.id}/originalTeam`, t);
   });
-  showToast("Teams shuffled & balanced!");
+  showToast("Teams balanced!");
 }
 function addTestBotPlayer() {
-  const names = ["Rohan","Kabir","Aryan","Dev","Siddharth","Yash","Om","Karan","Vikram"];
+  const names = ["Rohan","Kabir","Aryan","Dev","Siddharth","Yash","Om","Karan"];
   const existing = Object.values(roomData.players || {}).length;
   const botId = "bot_" + Date.now() + "_" + existing;
   const name = names[existing % names.length];
@@ -1296,30 +1336,21 @@ function addTestBotPlayer() {
   const blues = Object.values(roomData.players || {}).filter(p => p.currentTeam === "blue").length;
   const team = reds <= blues ? "red" : "blue";
   const c = roomData.config.zoneCenter;
-  const pos = offsetLatLng(c.lat, c.lng, Math.random() * roomData.config.zoneRadiusM * 0.75, Math.random() * 360);
-  updateRoomField("players/" + botId, {
-    id: botId, name, originalTeam: team, currentTeam: team,
-    status: "active", catchCode: randOtp(), rescueCode: "", immunityUntil: 0,
-    isBot: true,
-    liveLoc: { lat: pos.lat, lng: pos.lng, accuracy: 10, ts: nowServer() },
-    pingLoc: { lat: pos.lat, lng: pos.lng, accuracy: 10, ts: nowServer() }
-  });
-  showToast(`Added Bot ${name} to Team ${team.toUpperCase()}`);
+  const pos = offsetLatLng(c.lat, c.lng, Math.random() * roomData.config.zoneRadiusM * 0.7, Math.random() * 360);
+  updateRoomField("players/" + botId, makePlayerObj(botId, name, team, pos.lat, pos.lng, true));
+  showToast(`Added Bot ${name} (${team.toUpperCase()})`);
 }
 function openSetupToEditZone() {
   setupDraft = {
-    center: roomData.config.zoneCenter,
-    radiusM: roomData.config.zoneRadiusM,
-    finalCenter: roomData.config.finalCenter,
-    jail: roomData.config.jail,
+    center: roomData.config.zoneCenter, radiusM: roomData.config.zoneRadiusM,
+    finalCenter: roomData.config.finalCenter, jail: roomData.config.jail,
     nogoZones: roomData.config.nogoZones || []
   };
   openHostSetup();
 }
 function copyInviteLink() {
-  const base = location.href.split("?")[0];
-  const link = `${base}?room=${roomData.roomCode}`;
-  navigator.clipboard?.writeText(link).then(() => showToast("Invite link copied! Paste on WhatsApp"))
+  const link = `${location.href.split("?")[0]}?room=${roomData.roomCode}`;
+  navigator.clipboard?.writeText(link).then(() => showToast("Invite link copied!"))
     .catch(() => prompt("Copy & share this link:", link));
 }
 
@@ -1328,19 +1359,38 @@ function hostStartMatch() {
   if (players.length < 2) { showToast("Need at least 2 players (or add a Test Bot)"); return; }
   const now = nowServer();
   const c = roomData.config;
-  const hsEnd = now + (c.headStartSec * 1000);
-  const firstPing = hsEnd + (c.pingIntervalSec * 1000);
 
+  // Assign VIPs if Most Wanted mode
+  if (c.mode === "vip") {
+    const reds = players.filter(p => p.currentTeam === "red");
+    const blues = players.filter(p => p.currentTeam === "blue");
+    if (reds.length) updateRoomField(`players/${reds[Math.floor(Math.random() * reds.length)].id}/isVip`, true);
+    if (blues.length) updateRoomField(`players/${blues[Math.floor(Math.random() * blues.length)].id}/isVip`, true);
+  }
+  // Assign 1 Hunter if Infection mode
+  if (c.mode === "infection") {
+    const hunterIdx = Math.floor(Math.random() * players.length);
+    players.forEach((p, idx) => {
+      const t = idx === hunterIdx ? "red" : "blue";
+      updateRoomField(`players/${p.id}/currentTeam`, t);
+      updateRoomField(`players/${p.id}/originalTeam`, t);
+    });
+  }
+
+  const hsEnd = now + (c.headStartSec * 1000);
+  const shrinkStepMs = Math.max(180000, Math.floor((c.durationMin * 60000) / 4));
   updateRoomField("timing", {
     matchStartAt: now,
     headStartEndAt: hsEnd,
     matchEndAt: hsEnd + (c.durationMin * 60000),
-    nextPingAt: firstPing,
-    cycle: 1,
-    pausedAt: 0
+    nextPingAt: hsEnd + (c.pingIntervalSec * 1000),
+    nextAutoShrinkAt: hsEnd + shrinkStepMs,
+    autoChaosDone: false,
+    cycle: 1
   });
   updateRoomField("status", c.headStartSec > 0 ? "headstart" : "active");
-  pushEvent(c.headStartSec > 0 ? `Match started! ${Math.round(c.headStartSec/60)} min Head Start.` : "Match started! Radar live.");
+  pushEvent(c.headStartSec > 0 ? `Match started! ${Math.round(c.headStartSec/60)}m Head Start.` : "Match started! Radar live.");
+  if (c.v2Enabled) hostSpawnAirDrop(true);
   playBeep(880, 220);
 }
 
@@ -1353,57 +1403,201 @@ function startRealGpsWatcher() {
     const el = document.getElementById("hudGpsStatus");
     if (el) el.textContent = accuracy > 50 ? `⚠️ Weak GPS (±${Math.round(accuracy)}m)` : `GPS Locked (±${Math.round(accuracy)}m)`;
 
-    if (roomData && myRoomCode && roomData.players && roomData.players[myPlayerId]) {
+    if (roomData && myRoomCode && roomData.players?.[myPlayerId]) {
+      const me = roomData.players[myPlayerId];
+      // Track real distance walked for Marathoner MVP award
+      if (lastDistGps && roomData.status === "active") {
+        const step = distMeters(lastDistGps.lat, lastDistGps.lng, latitude, longitude);
+        if (step > 4 && step < 120) {
+          updateRoomField(`players/${myPlayerId}/stats/distM`, Math.round((me.stats?.distM || 0) + step));
+          lastDistGps = { lat: latitude, lng: longitude };
+        }
+      } else lastDistGps = { lat: latitude, lng: longitude };
+
       const loc = { lat: latitude, lng: longitude, accuracy: Math.round(accuracy), ts: nowServer() };
       updateRoomField(`players/${myPlayerId}/liveLoc`, loc);
-      // In Live All mode OR SOS mode, immediately mirror to pingLoc too
-      const me = roomData.players[myPlayerId];
       if (roomData.config.visibility === "live_all" || me.status === "sos") {
         updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
       }
-      checkBoundaryAndNoGo(latitude, longitude);
+      checkGpsTriggers(latitude, longitude);
     }
-  }, err => {
+  }, () => {
     const el = document.getElementById("hudGpsStatus");
-    if (el) el.textContent = "GPS unavailable — check Location permission";
-  }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+    if (el) el.textContent = "GPS unavailable — check permission";
+  }, { enableHighAccuracy: true, maximumAge: 3500, timeout: 12000 });
+}
+
+function checkGpsTriggers(lat, lng) {
+  if (!roomData || roomData.status !== "active") return;
+  const c = roomData.config;
+  const me = roomData.players[myPlayerId];
+  const now = nowServer();
+
+  // 1. Out of bounds penalty
+  if (distMeters(lat, lng, c.zoneCenter.lat, c.zoneCenter.lng) > c.currentRadiusM) {
+    updateRoomField(`players/${myPlayerId}/pingLoc`, { lat, lng, accuracy: myGps.accuracy || 15, ts: now });
+  }
+  // 2. No-Go Zone warning
+  for (const ng of (c.nogoZones || [])) {
+    if (distMeters(lat, lng, ng.lat, ng.lng) <= ng.radiusM) {
+      showToast("⛔ WARNING: Inside No-Go Red Zone!"); playBeep(400, 220); break;
+    }
+  }
+  // 3. Auto-claim Supply Air Drop within 35m
+  Object.entries(roomData.airDrops || {}).forEach(([dropId, d]) => {
+    if (d && !d.claimedBy && distMeters(lat, lng, d.lat, d.lng) <= 35) {
+      claimAirDrop(dropId);
+    }
+  });
+  // 4. Tripwire Mine check (if an enemy mine is within 30m of me)
+  Object.entries(roomData.mines || {}).forEach(([mId, m]) => {
+    if (m && m.team !== me.currentTeam && now < m.expiresAt && distMeters(lat, lng, m.lat, m.lng) <= 30) {
+      updateRoomField(`mines/${mId}`, null);
+      updateRoomField(`players/${myPlayerId}/pingLoc`, { lat, lng, accuracy: 10, ts: now });
+      pushEvent(`🚨 TRIPWIRE TRIGGERED! ${me.name} crossed a ${m.team.toUpperCase()} sensor!`);
+      playBeep(520, 300);
+    }
+  });
 }
 
 function manualSendPing() {
-  if (!roomData || !roomData.players[myPlayerId]) return;
-  const fallback = roomData.players[myPlayerId].liveLoc || { lat: roomData.config.zoneCenter.lat, lng: roomData.config.zoneCenter.lng, accuracy: 20 };
-  const loc = myGps.lat ? { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() } : { ...fallback, ts: nowServer() };
+  const me = roomData?.players?.[myPlayerId];
+  if (!me) return;
+  const base = myGps.lat ? myGps : me.liveLoc;
+  if (!base) return;
+  const loc = { lat: base.lat, lng: base.lng, accuracy: base.accuracy || 15, ts: nowServer() };
   updateRoomField(`players/${myPlayerId}/liveLoc`, loc);
   updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
   playBeep(660, 110);
-  showToast("📡 Location ping sent to map!");
+  showToast("📡 Location ping sent!");
 }
 
-function checkBoundaryAndNoGo(lat, lng) {
-  if (!roomData || roomData.status !== "active") return;
+// ==================== V2 TACTICAL GADGETS & AIR DROPS ====================
+function openGadgetModal() {
+  renderGadgetButtons();
+  document.getElementById("gadgetModal").classList.add("open");
+}
+
+function renderGadgetButtons() {
+  const me = roomData?.players?.[myPlayerId];
+  if (!me) return;
+  const g = me.gadgets || { cloak: 1, decoy: 1, emp: 1, uav: 1, mine: 1 };
+  const enabled = roomData.config.v2Enabled !== false;
+  document.getElementById("mapGadgetBtn").style.display = enabled ? "inline-flex" : "none";
+  document.getElementById("radarGadgetCard").style.display = enabled ? "block" : "none";
+  if (!enabled) return;
+
+  document.getElementById("radarGadgetButtons").innerHTML = Object.entries(GADGET_DEFS).map(([k, d]) =>
+    `<button class="btn btn-sm" ${(g[k] || 0) <= 0 ? "disabled" : ""} onclick="useGadget('${k}')">${d.icon} ${d.name.split(" ")[0]} (${g[k] || 0})</button>`
+  ).join("");
+
+  document.getElementById("modalGadgetList").innerHTML = Object.entries(GADGET_DEFS).map(([k, d]) =>
+    `<button class="btn btn-full" style="justify-content:space-between;" ${(g[k] || 0) <= 0 ? "disabled" : ""} onclick="useGadget('${k}'); closeModal('gadgetModal');">
+      <span>${d.icon} <b>${d.name}</b> <small style="color:var(--muted);font-weight:500;">— ${d.desc}</small></span>
+      <span class="pill pill-purple">×${g[k] || 0}</span>
+    </button>`
+  ).join("");
+}
+
+function useGadget(type) {
+  const me = roomData?.players?.[myPlayerId];
+  if (!me || roomData.status !== "active") { showToast("Wait until match is Active!"); return; }
+  if (me.status === "jailed") { showToast("Can't use gadgets while Jailed!"); return; }
+  const count = me.gadgets?.[type] || 0;
+  if (count <= 0) { showToast(`No ${GADGET_DEFS[type].name} left! Grab a 📦 Drop.`); return; }
+
+  const myLoc = myGps.lat ? myGps : me.liveLoc;
+  if (!myLoc || !myLoc.lat) { showToast("Waiting for GPS lock..."); return; }
+
+  const now = nowServer();
+  updateRoomField(`players/${myPlayerId}/gadgets/${type}`, count - 1);
+  playBeep(980, 140);
+
+  if (type === "cloak") {
+    updateRoomField(`players/${myPlayerId}/cloakUntil`, now + 45000);
+    pushEvent(`👻 A player activated Ghost Cloak for 45s!`);
+    showToast("👻 Ghost Cloak ON — Hidden from enemies for 45s!");
+  } else if (type === "decoy") {
+    const fakePos = offsetLatLng(myLoc.lat, myLoc.lng, 160 + Math.random() * 80, Math.random() * 360);
+    updateRoomField(`decoys/${myPlayerId}`, {
+      team: me.currentTeam, name: me.name, lat: fakePos.lat, lng: fakePos.lng, expiresAt: now + 60000
+    });
+    updateRoomField(`players/${myPlayerId}/stats/decoys`, (me.stats?.decoys || 0) + 1);
+    showToast("🎭 Phantom Decoy placed ~180m away for 60s!");
+  } else if (type === "emp") {
+    updateRoomField(`empDomes/emp_${now}`, {
+      team: me.currentTeam, lat: myLoc.lat, lng: myLoc.lng, radiusM: 160, expiresAt: now + 60000
+    });
+    pushEvent(`⚡ EMP BLACKOUT DOME deployed (160m jammer for 60s)!`);
+    showToast("⚡ EMP Dome active around you!");
+  } else if (type === "uav") {
+    const enemies = Object.values(roomData.players || {}).filter(p => p.currentTeam !== me.currentTeam && p.status === "active" && p.liveLoc);
+    if (!enemies.length) { showToast("No active enemies found"); return; }
+    enemies.sort((a, b) =>
+      distMeters(myLoc.lat, myLoc.lng, a.liveLoc.lat, a.liveLoc.lng) -
+      distMeters(myLoc.lat, myLoc.lng, b.liveLoc.lat, b.liveLoc.lng)
+    );
+    const nearest = enemies[0];
+    uavTargetId = nearest.id;
+    uavRevealUntil = now + 12000;
+    const d = Math.round(distMeters(myLoc.lat, myLoc.lng, nearest.liveLoc.lat, nearest.liveLoc.lng));
+    const dir = bearingCompass(myLoc.lat, myLoc.lng, nearest.liveLoc.lat, nearest.liveLoc.lng);
+    pushEvent(`📡 UAV SWEEP by ${me.name}! Closest opponent pinged.`);
+    showToast(`📡 UAV LOCK: ${nearest.name} is ${d}m ${dir}!`);
+  } else if (type === "mine") {
+    updateRoomField(`mines/m_${now}`, {
+      team: me.currentTeam, owner: me.name, lat: myLoc.lat, lng: myLoc.lng, expiresAt: now + 180000
+    });
+    showToast("🚨 Tripwire Mine armed (30m sensor for 3 min)!");
+  }
+}
+
+function hostSpawnAirDrop(silent = false) {
+  if (!roomData) return;
   const c = roomData.config;
-  const d = distMeters(lat, lng, c.zoneCenter.lat, c.zoneCenter.lng);
-  if (d > c.currentRadiusM) {
-    // Outside safe zone -> expose ping immediately as zone penalty
-    updateRoomField(`players/${myPlayerId}/pingLoc`, { lat, lng, accuracy: myGps.accuracy || 15, ts: nowServer() });
-  }
-  for (const ng of (c.nogoZones || [])) {
-    if (distMeters(lat, lng, ng.lat, ng.lng) <= ng.radiusM) {
-      showToast("⛔ WARNING: You entered a No-Go Red Zone! Step back.");
-      playBeep(400, 260);
-      break;
-    }
-  }
+  const pos = offsetLatLng(c.zoneCenter.lat, c.zoneCenter.lng, Math.random() * c.currentRadiusM * 0.65, Math.random() * 360);
+  const id = "drop_" + Date.now();
+  updateRoomField(`airDrops/${id}`, { lat: pos.lat, lng: pos.lng, claimedBy: null, ts: nowServer() });
+  pushEvent("📦 SUPPLY AIR DROP landed on the map! Walk within 35m to claim +1 Gadget.");
+  if (!silent) { closeModal("hostDrawerModal"); showToast("📦 Air Drop spawned!"); }
 }
 
-// ==================== LIVE GAME MAP & ENGINE ====================
+function claimAirDrop(dropId) {
+  const me = roomData?.players?.[myPlayerId];
+  if (!me) return;
+  const keys = Object.keys(GADGET_DEFS);
+  const pick = keys[Math.floor(Math.random() * keys.length)];
+  updateRoomField(`airDrops/${dropId}/claimedBy`, me.name);
+  updateRoomField(`players/${myPlayerId}/gadgets/${pick}`, (me.gadgets?.[pick] || 0) + 1);
+  pushEvent(`📦 ${me.name} claimed a Supply Air Drop!`);
+  playBeep(1100, 180);
+  showToast(`📦 AIR DROP: +1 ${GADGET_DEFS[pick].icon} ${GADGET_DEFS[pick].name}!`);
+}
+
+function hostTriggerChaos(forced = false) {
+  const now = nowServer();
+  const ev = CHAOS_LIST[Math.floor(Math.random() * CHAOS_LIST.length)];
+  updateRoomField("chaosEvent", { id: ev.id, label: ev.label, endsAt: now + ev.durMs });
+  pushEvent(`🔥 CHAOS EVENT: ${ev.label}`);
+  if (ev.id === "SUDDEN_JAILBREAK") {
+    Object.values(roomData.players || {}).forEach(p => {
+      if (p.status === "jailed") {
+        updateRoomField(`players/${p.id}/status`, "active");
+        updateRoomField(`players/${p.id}/rescueCode`, "");
+        updateRoomField(`players/${p.id}/immunityUntil`, now + 60000);
+      }
+    });
+  }
+  playBeep(480, 320);
+  if (!forced) closeModal("hostDrawerModal");
+}
+
+// ==================== LIVE GAME ENGINE & BACKUP PULSE ====================
 function initGameMap() {
   if (gameMap) { setTimeout(() => gameMap.invalidateSize(), 60); return; }
   const c = roomData.config.zoneCenter;
   gameMap = L.map("gameMap", { zoomControl: false }).setView([c.lat, c.lng], 15);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: "© OpenStreetMap"
-  }).addTo(gameMap);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(gameMap);
   setTimeout(() => { gameMap.invalidateSize(); fitAllOnGameMap(); }, 150);
 }
 
@@ -1412,6 +1606,12 @@ function startGameLoop() {
   gameTickTimer = setInterval(gameTick, 1000);
   if (botMoveTimer) clearInterval(botMoveTimer);
   botMoveTimer = setInterval(moveBotsTick, 4000);
+}
+
+function isBackupPulseOwner() {
+  if (isHost) return true;
+  const humans = Object.values(roomData.players || {}).filter(p => !p.isBot).map(p => p.id).sort();
+  return humans[0] === myPlayerId;
 }
 
 function gameTick() {
@@ -1425,32 +1625,47 @@ function gameTick() {
     return;
   }
 
-  // Headstart -> Active transition (Host drives state transitions)
+  // Head Start
   if (roomData.status === "headstart") {
     const left = Math.max(0, Math.ceil((t.headStartEndAt - now) / 1000));
     document.getElementById("hudTimerLabel").textContent = "HEAD START";
     document.getElementById("hudCountdown").textContent = formatMMSS(left);
     if (left === 0 && isHost) {
       updateRoomField("status", "active");
-      pushEvent("⚡ Head Start over! First radar pulse countdown active.");
+      pushEvent("⚡ Head Start over! Radar live.");
       hostTriggerPulseCycle();
     }
     return;
   }
 
-  // Match End Check
-  if (now >= t.matchEndAt && isHost) {
-    hostEndMatch();
-    return;
+  // Match Time Left
+  const matchLeftSec = Math.max(0, Math.ceil((t.matchEndAt - now) / 1000));
+  document.getElementById("mapTimeLeftPill").textContent = `⏱ ${formatMMSS(matchLeftSec)}`;
+  if (matchLeftSec === 0 && isHost) { hostEndMatch(); return; }
+
+  // Auto-Shrink & Auto-Chaos (especially for 15-Min Blitz!)
+  if (isHost) {
+    if (t.nextAutoShrinkAt && now >= t.nextAutoShrinkAt && c.shrinkStage < 3) {
+      hostShrinkZoneNext(true);
+      const stepMs = Math.max(180000, Math.floor((c.durationMin * 60000) / 4));
+      updateRoomField("timing/nextAutoShrinkAt", now + stepMs);
+    }
+    const elapsedPct = (now - t.headStartEndAt) / Math.max(1, (t.matchEndAt - t.headStartEndAt));
+    if (c.v2Enabled && !t.autoChaosDone && elapsedPct >= 0.48) {
+      updateRoomField("timing/autoChaosDone", true);
+      hostTriggerChaos(true);
+    }
   }
 
-  // Pulse Countdown
+  // Pulse Countdown + Backup Pulse Guard (if Host loses signal >8s)
   const secToPing = Math.max(0, Math.ceil((t.nextPingAt - now) / 1000));
-  const isFinalRush = (t.matchEndAt - now) <= 10 * 60000;
-  document.getElementById("hudTimerLabel").textContent = isFinalRush ? "🔥 FINAL RUSH PULSE" : "NEXT GLOBAL PULSE";
+  const isFinalRush = matchLeftSec <= Math.min(600, c.durationMin * 12);
+  const isBloodMoon = roomData.chaosEvent?.id === "BLOOD_MOON" && now < roomData.chaosEvent.endsAt;
+  document.getElementById("hudTimerLabel").textContent = isBloodMoon ? "🌕 BLOOD MOON PULSE" : (isFinalRush ? "🔥 FINAL RUSH PULSE" : "NEXT GLOBAL PULSE");
   document.getElementById("hudCountdown").textContent = formatMMSS(secToPing);
 
-  if (secToPing === 0 && isHost) {
+  const overdueSec = (now - t.nextPingAt) / 1000;
+  if ((secToPing === 0 && isHost) || (overdueSec >= 8 && isBackupPulseOwner())) {
     hostTriggerPulseCycle();
   }
 }
@@ -1458,19 +1673,25 @@ function gameTick() {
 function hostTriggerPulseCycle() {
   const now = nowServer();
   const c = roomData.config;
-  const isFinalRush = (roomData.timing.matchEndAt - now) <= 10 * 60000;
-  const nextInterval = isFinalRush ? Math.max(30, Math.floor(c.pingIntervalSec / 2)) : c.pingIntervalSec;
-  const nextCycle = (roomData.timing.cycle || 0) + 1;
+  const matchLeftSec = Math.max(0, Math.ceil((roomData.timing.matchEndAt - now) / 1000));
+  const isFinalRush = matchLeftSec <= Math.min(600, c.durationMin * 12);
+  const isBloodMoon = roomData.chaosEvent?.id === "BLOOD_MOON" && now < roomData.chaosEvent.endsAt;
+  let nextInterval = c.pingIntervalSec;
+  if (isBloodMoon || isFinalRush) nextInterval = Math.min(25, Math.max(20, Math.floor(c.pingIntervalSec / 2)));
 
-  // Snapshot ALL players' latest liveLoc -> pingLoc so EVERYONE updates on the map together!
+  const nextCycle = (roomData.timing.cycle || 0) + 1;
+  const replayFrame = { ts: now, radiusM: c.currentRadiusM, center: c.zoneCenter, pts: [] };
+
   Object.values(roomData.players || {}).forEach(p => {
     if (p.liveLoc) {
       updateRoomField(`players/${p.id}/pingLoc`, { ...p.liveLoc, ts: now });
+      replayFrame.pts.push({ name: p.name, team: p.currentTeam, lat: p.liveLoc.lat, lng: p.liveLoc.lng });
     }
   });
+  updateRoomField(`replay/f_${nextCycle}`, replayFrame);
   updateRoomField("timing/cycle", nextCycle);
   updateRoomField("timing/nextPingAt", now + nextInterval * 1000);
-  pushEvent(`📡 Radar Pulse #${nextCycle} — All players updated on map!`);
+  pushEvent(`📡 Radar Pulse #${nextCycle} — Map updated!`);
 }
 
 function moveBotsTick() {
@@ -1479,8 +1700,7 @@ function moveBotsTick() {
   Object.values(roomData.players || {}).forEach(p => {
     if (!p.isBot || p.status === "jailed" || p.status === "sos") return;
     const cur = p.liveLoc || c.zoneCenter;
-    let next = offsetLatLng(cur.lat, cur.lng, 18 + Math.random() * 28, Math.random() * 360);
-    // Keep bots inside current circle
+    let next = offsetLatLng(cur.lat, cur.lng, 18 + Math.random() * 26, Math.random() * 360);
     if (distMeters(next.lat, next.lng, c.zoneCenter.lat, c.zoneCenter.lng) > c.currentRadiusM * 0.9) {
       next = offsetLatLng(c.zoneCenter.lat, c.zoneCenter.lng, c.currentRadiusM * 0.5, Math.random() * 360);
     }
@@ -1490,75 +1710,61 @@ function moveBotsTick() {
   });
 }
 
-function formatMMSS(sec) {
-  const m = Math.floor(sec / 60), s = sec % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
+// ==================== LIVE RENDER ====================
 function renderLiveGame(data) {
   const me = data.players?.[myPlayerId];
   if (!me) return;
+  const now = nowServer();
 
-  // Notify on new pulse cycle
   if (data.timing.cycle && data.timing.cycle !== lastRenderedCycle) {
     if (lastRenderedCycle !== -1) {
-      playBeep(820, 180);
-      showToast("📡 RADAR PULSE! Everyone's location refreshed on map.");
-      // Push my latest GPS right on pulse
-      if (myGps.lat) {
-        const loc = { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() };
-        updateRoomField(`players/${myPlayerId}/pingLoc`, loc);
-      }
+      playBeep(820, 160);
+      showToast("📡 RADAR PULSE! Locations refreshed.");
+      if (myGps.lat) updateRoomField(`players/${myPlayerId}/pingLoc`, { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: now });
     }
     lastRenderedCycle = data.timing.cycle;
   }
 
-  // HUD Badges
-  const phaseEl = document.getElementById("hudPhaseBadge");
-  phaseEl.textContent = data.status.toUpperCase();
-  phaseEl.className = "pill " + (data.status === "paused" ? "pill-amber" : "pill-green");
+  document.getElementById("hudPhaseBadge").textContent = data.status.toUpperCase();
+  document.getElementById("hudPhaseBadge").className = "pill " + (data.status === "paused" ? "pill-amber" : "pill-green");
 
   const teamEl = document.getElementById("hudMyTeamBadge");
-  teamEl.textContent = me.status === "jailed" ? "🔒 JAILED" : (me.currentTeam === "red" ? "● TEAM RED" : "◆ TEAM BLUE");
+  teamEl.textContent = me.status === "jailed" ? "🔒 JAILED" : (me.isVip ? `👑 ${me.currentTeam.toUpperCase()} VIP` : (me.currentTeam === "red" ? "● RED" : "◆ BLUE"));
   teamEl.className = "pill " + (me.status === "jailed" ? "pill-amber" : (me.currentTeam === "red" ? "pill-red" : "pill-blue"));
 
   document.getElementById("hostDrawerBtn").style.display = isHost ? "inline-flex" : "none";
   document.getElementById("mapScorePill").textContent = `🔴 ${data.scores?.red || 0} · 🔵 ${data.scores?.blue || 0}`;
   document.getElementById("mapZonePill").textContent = `Zone: ${data.config.currentRadiusM}m`;
 
-  // SOS Banner check
+  // Banners
   const sosPlayers = Object.values(data.players || {}).filter(p => p.status === "sos");
   const sosBanner = document.getElementById("sosBanner");
-  if (sosPlayers.length) {
-    sosBanner.textContent = `🚨 SOS ACTIVE: ${sosPlayers.map(p => p.name).join(", ")} — LIVE LOCATION SHOWN ON MAP`;
-    sosBanner.classList.add("show");
-  } else {
-    sosBanner.classList.remove("show");
-  }
+  sosBanner.classList.toggle("show", sosPlayers.length > 0);
+  if (sosPlayers.length) sosBanner.textContent = `🚨 SOS ACTIVE: ${sosPlayers.map(p => p.name).join(", ")}`;
 
-  // Render Map Zones & ALL Players
+  const chaosBanner = document.getElementById("chaosBanner");
+  const chaosActive = data.chaosEvent && now < data.chaosEvent.endsAt;
+  chaosBanner.classList.toggle("show", !!chaosActive);
+  if (chaosActive) chaosBanner.textContent = data.chaosEvent.label;
+
+  renderGadgetButtons();
   renderGameMapEntities(data);
-
-  // Render Text Radar
   renderTextRadar(data, me);
-
-  // Render Catch / Jail Tab
   renderCatchTab(data, me);
-
-  // Render Feed & Scores Tab
   renderFeedTab(data);
 }
 
 function renderGameMapEntities(data) {
   if (!gameMap) return;
   const c = data.config;
+  const now = nowServer();
+  const me = data.players[myPlayerId];
 
-  // Clear & redraw circles
   Object.values(gameZoneLayers).forEach(l => {
     if (Array.isArray(l)) l.forEach(x => gameMap.removeLayer(x));
     else if (l) gameMap.removeLayer(l);
   });
-  gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [] };
+  gameZoneLayers = { play: null, final: null, jail: null, jailNoCamp: null, nogos: [], emps: [], drops: [], mines: [] };
 
   gameZoneLayers.play = L.circle([c.zoneCenter.lat, c.zoneCenter.lng], {
     radius: c.currentRadiusM, color: "#10B981", weight: 3, fillColor: "#10B981", fillOpacity: 0.06
@@ -1583,35 +1789,76 @@ function renderGameMapEntities(data) {
     }).addTo(gameMap));
   });
 
-  // Update ALL Player Markers on the Map
-  const players = Object.values(data.players || {});
-  const seenIds = new Set();
-  const me = data.players[myPlayerId];
+  // EMP Domes
+  const activeEmps = Object.values(data.empDomes || {}).filter(e => e && now < e.expiresAt);
+  activeEmps.forEach(e => {
+    gameZoneLayers.emps.push(L.circle([e.lat, e.lng], {
+      radius: e.radiusM, color: "#A855F7", weight: 2, dashArray: "5 5", fillColor: "#A855F7", fillOpacity: 0.16
+    }).addTo(gameMap));
+  });
 
-  players.forEach(p => {
+  // Supply Air Drops
+  Object.entries(data.airDrops || {}).forEach(([id, d]) => {
+    if (!d || d.claimedBy) return;
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="p-marker-wrap"><div class="p-dot drop"><span>📦</span></div><div class="p-label">AIR DROP</div></div>`,
+      iconSize: [0, 0]
+    });
+    const m = L.marker([d.lat, d.lng], { icon }).addTo(gameMap);
+    m.on("click", () => {
+      const myLoc = myGps.lat ? myGps : me.liveLoc;
+      if (myLoc && distMeters(myLoc.lat, myLoc.lng, d.lat, d.lng) <= 50) claimAirDrop(id);
+      else showToast("📦 Walk within 35m of this Air Drop to claim!");
+    });
+    gameZoneLayers.drops.push(m);
+  });
+
+  // Friendly Tripwire Mines (only visible to own team)
+  Object.values(data.mines || {}).forEach(m => {
+    if (!m || m.team !== me.currentTeam || now > m.expiresAt) return;
+    gameZoneLayers.mines.push(L.circle([m.lat, m.lng], {
+      radius: 30, color: "#F59E0B", weight: 1.5, dashArray: "3 4", fillOpacity: 0.08
+    }).addTo(gameMap));
+  });
+
+  // Players + Cloak + Blind Radar + Proximity Heartbeat
+  const blindActive = data.chaosEvent?.id === "BLIND_RADAR" && now < data.chaosEvent.endsAt;
+  const myLoc = myGps.lat ? myGps : me.liveLoc;
+  let closestEnemyDist = Infinity;
+  const seenIds = new Set();
+
+  Object.values(data.players || {}).forEach(p => {
+    const isEnemy = p.currentTeam !== me.currentTeam;
+    if (isEnemy && myLoc && p.liveLoc && p.status === "active") {
+      const d = distMeters(myLoc.lat, myLoc.lng, p.liveLoc.lat, p.liveLoc.lng);
+      if (d < closestEnemyDist) closestEnemyDist = d;
+    }
+
+    const isCloaked = isEnemy && (p.cloakUntil || 0) > now;
+    const uavRevealed = (p.id === uavTargetId && now < uavRevealUntil);
+    if ((isCloaked || (blindActive && isEnemy)) && !uavRevealed && p.status !== "sos") return;
+
     seenIds.add(p.id);
-    // Use liveLoc for self, teammates, SOS, or Live All mode; use pingLoc for opponents in Pulse mode
-    const useLive = (p.id === myPlayerId) || (p.currentTeam === me.currentTeam) || (p.status === "sos") || (c.visibility === "live_all") || isHost;
+    const useLive = (p.id === myPlayerId) || !isEnemy || (p.status === "sos") || (c.visibility === "live_all") || uavRevealed;
     const loc = (useLive ? p.liveLoc : p.pingLoc) || p.pingLoc || p.liveLoc;
     if (!loc || !loc.lat) return;
 
-    const ageSec = Math.max(0, Math.floor((nowServer() - (loc.ts || nowServer())) / 1000));
+    const ageSec = Math.max(0, Math.floor((now - (loc.ts || now)) / 1000));
     const ageTxt = ageSec < 30 ? "now" : `${Math.floor(ageSec/60)}m`;
-    const isFlipped = p.currentTeam !== p.originalTeam;
-
     let dotCls = p.currentTeam === "red" ? "red" : "blue";
     if (p.status === "jailed") dotCls = "jailed";
     if (p.status === "sos") dotCls = "sos";
-    if (isFlipped && p.status === "active") dotCls += " flipped";
+    if (p.isVip && p.status === "active") dotCls += " vip";
+    if (p.currentTeam !== p.originalTeam && p.status === "active") dotCls += " flipped";
     if (p.id === myPlayerId) dotCls += " me";
 
-    const initials = p.status === "jailed" ? "🔒" : (p.status === "sos" ? "!" : p.name.slice(0, 2).toUpperCase());
-    const iconHtml = `<div class="p-marker-wrap">
-      <div class="p-dot ${dotCls}"><span>${initials}</span></div>
-      <div class="p-label">${p.name}${p.id === myPlayerId ? " (You)" : ""} · ${ageTxt}</div>
-    </div>`;
-
-    const icon = L.divIcon({ className: "", html: iconHtml, iconSize: [0, 0] });
+    const initials = p.status === "jailed" ? "🔒" : (p.isVip ? "👑" : p.name.slice(0, 2).toUpperCase());
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="p-marker-wrap"><div class="p-dot ${dotCls}"><span>${initials}</span></div><div class="p-label">${p.name}${p.id === myPlayerId ? " (You)" : ""} · ${ageTxt}</div></div>`,
+      iconSize: [0, 0]
+    });
 
     if (playerMarkers[p.id]) {
       playerMarkers[p.id].setLatLng([loc.lat, loc.lng]);
@@ -1620,11 +1867,11 @@ function renderGameMapEntities(data) {
       playerMarkers[p.id] = L.marker([loc.lat, loc.lng], { icon }).addTo(gameMap);
     }
 
-    // Optional Fuzzy Circle for opponents if Host selected Fuzzy mode
+    const inEmp = isEnemy && activeEmps.some(e => distMeters(loc.lat, loc.lng, e.lat, e.lng) <= e.radiusM);
     if (fuzzyCircles[p.id]) { gameMap.removeLayer(fuzzyCircles[p.id]); delete fuzzyCircles[p.id]; }
-    if (c.pinStyle === "fuzzy" && p.currentTeam !== me.currentTeam && p.status === "active") {
+    if ((c.pinStyle === "fuzzy" || inEmp) && isEnemy && p.status === "active") {
       fuzzyCircles[p.id] = L.circle([loc.lat, loc.lng], {
-        radius: 60, color: p.currentTeam === "red" ? "#EF4444" : "#38BDF8",
+        radius: inEmp ? 120 : 60, color: p.currentTeam === "red" ? "#EF4444" : "#38BDF8",
         weight: 1.5, dashArray: "5 5", fillOpacity: 0.14
       }).addTo(gameMap);
     }
@@ -1633,44 +1880,50 @@ function renderGameMapEntities(data) {
   Object.keys(playerMarkers).forEach(id => {
     if (!seenIds.has(id)) { gameMap.removeLayer(playerMarkers[id]); delete playerMarkers[id]; }
   });
+
+  // Real Proximity Red Vignette (~75m)
+  document.getElementById("dangerVignette").classList.toggle("active", closestEnemyDist <= 75 && data.status === "active" && me.status === "active");
+
+  // Phantom Decoys
+  Object.values(decoyMarkers).forEach(m => gameMap.removeLayer(m));
+  decoyMarkers = {};
+  Object.entries(data.decoys || {}).forEach(([id, dc]) => {
+    if (!dc || now > dc.expiresAt) return;
+    const cls = dc.team === "red" ? "red" : "blue";
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="p-marker-wrap"><div class="p-dot ${cls}"><span>${dc.name.slice(0,2).toUpperCase()}</span></div><div class="p-label">${dc.name} · now</div></div>`,
+      iconSize: [0, 0]
+    });
+    decoyMarkers[id] = L.marker([dc.lat, dc.lng], { icon }).addTo(gameMap);
+  });
 }
 
 function fitAllOnGameMap() {
   if (!gameMap || !roomData) return;
-  const pts = [];
-  if (gameZoneLayers.play) {
-    gameMap.fitBounds(gameZoneLayers.play.getBounds().pad(0.15));
-    return;
-  }
-  Object.values(playerMarkers).forEach(m => pts.push(m.getLatLng()));
-  if (pts.length) gameMap.fitBounds(L.latLngBounds(pts).pad(0.2));
+  if (gameZoneLayers.play) gameMap.fitBounds(gameZoneLayers.play.getBounds().pad(0.15));
 }
 function centerOnMeGameMap() {
-  const me = roomData?.players?.[myPlayerId];
-  const loc = myGps.lat ? myGps : me?.liveLoc;
-  if (gameMap && loc && loc.lat) gameMap.setView([loc.lat, loc.lng], 17);
+  const loc = myGps.lat ? myGps : roomData?.players?.[myPlayerId]?.liveLoc;
+  if (gameMap && loc?.lat) gameMap.setView([loc.lat, loc.lng], 17);
   else showToast("Waiting for GPS lock...");
 }
 
-// ==================== TEXT RADAR & SIGNALS ====================
+// ==================== TEXT RADAR, CATCH & FEED ====================
 function renderTextRadar(data, me) {
   const myLoc = (myGps.lat ? myGps : me.liveLoc) || data.config.zoneCenter;
-  const list = document.getElementById("textRadarList");
-  const players = Object.values(data.players || {});
-  list.innerHTML = players.map(p => {
+  const now = nowServer();
+  document.getElementById("textRadarList").innerHTML = Object.values(data.players || {}).map(p => {
+    const isEnemy = p.currentTeam !== me.currentTeam;
+    const cloaked = isEnemy && (p.cloakUntil || 0) > now;
     const loc = p.pingLoc || p.liveLoc;
-    const d = loc ? Math.round(distMeters(myLoc.lat, myLoc.lng, loc.lat, loc.lng)) : "--";
-    const dir = loc ? bearingCompass(myLoc.lat, myLoc.lng, loc.lat, loc.lng) : "";
+    const d = (loc && !cloaked) ? `${Math.round(distMeters(myLoc.lat, myLoc.lng, loc.lat, loc.lng))}m ${bearingCompass(myLoc.lat, myLoc.lng, loc.lat, loc.lng)}` : "SIGNAL LOST";
     const pillCls = p.status === "jailed" ? "pill-amber" : (p.currentTeam === "red" ? "pill-red" : "pill-blue");
-    const statusTxt = p.status === "sos" ? "🚨 SOS" : (p.status === "jailed" ? "🔒 JAILED" : p.currentTeam.toUpperCase());
     return `<div class="row" style="justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
-      <div>
-        <strong>${p.name}${p.id === myPlayerId ? " (You)" : ""}</strong>
-        <div style="font-size:11px; color:var(--muted);">${p.currentTeam !== p.originalTeam ? "Flipped · " : ""}GPS ±${loc?.accuracy || 15}m</div>
-      </div>
+      <div><strong>${p.isVip ? "👑 " : ""}${p.name}${p.id === myPlayerId ? " (You)" : ""}</strong></div>
       <div style="text-align:right;">
-        <span class="pill ${pillCls}">${statusTxt}</span>
-        <div style="font-size:12px; font-weight:800; margin-top:2px;">${p.id === myPlayerId ? "HERE" : `${d}m ${dir}`}</div>
+        <span class="pill ${pillCls}">${p.status === "jailed" ? "🔒 JAILED" : p.currentTeam.toUpperCase()}</span>
+        <div style="font-size:12px; font-weight:800; margin-top:2px;">${p.id === myPlayerId ? "HERE" : d}</div>
       </div>
     </div>`;
   }).join("");
@@ -1679,96 +1932,56 @@ function renderTextRadar(data, me) {
 function sendQuickSignal(text) {
   const me = roomData?.players?.[myPlayerId];
   if (!me) return;
-  pushEvent(`[TEAM ${me.currentTeam.toUpperCase()}] ${me.name}: ${text}`);
-  showToast("Signal sent to match feed!");
+  pushEvent(`[${me.currentTeam.toUpperCase()}] ${me.name}: ${text}`);
+  showToast(`Sent: ${text}`);
 }
 
-// ==================== CATCH & 2-OPTION JAIL / TEAM FLIP ====================
 function renderCatchTab(data, me) {
   const isJailed = me.status === "jailed";
   document.getElementById("myCodeLabel").textContent = isJailed ? "🔒 YOUR JAILBREAK RESCUE CODE" : "YOUR PRIVATE 4-DIGIT CATCH CODE";
   document.getElementById("myCatchCodeDisplay").textContent = isJailed ? (me.rescueCode || "----") : (me.catchCode || "----");
-  document.getElementById("myCodeHint").textContent = isJailed
-    ? "Walk to the Jail circle. Give this code to a FREE teammate to break out!"
-    : "Only show/read this to an enemy who physically tags you.";
-
-  const immEl = document.getElementById("immunityNotice");
   const immLeft = Math.max(0, Math.ceil(((me.immunityUntil || 0) - nowServer()) / 1000));
-  if (immLeft > 0) {
-    immEl.style.display = "block";
-    immEl.textContent = `🛡️ Immunity active for ${immLeft}s`;
-  } else {
-    immEl.style.display = "none";
-  }
+  const immEl = document.getElementById("immunityNotice");
+  immEl.style.display = immLeft > 0 ? "block" : "none";
+  if (immLeft > 0) immEl.textContent = `🛡️ Immunity active for ${immLeft}s`;
 
-  // Bot cheat codes for solo local testing
   const bots = Object.values(data.players || {}).filter(p => p.isBot);
-  const cheatCard = document.getElementById("botCheatCard");
-  if (bots.length) {
-    cheatCard.style.display = "block";
-    document.getElementById("botCheatList").innerHTML = bots.map(b =>
-      `• <b>${b.name}</b> (${b.currentTeam.toUpperCase()}${b.status==="jailed"?" · JAILED":""}): Catch <code>${b.catchCode}</code>${b.rescueCode ? ` · Rescue <code>${b.rescueCode}</code>` : ""}`
-    ).join("<br/>");
-  } else {
-    cheatCard.style.display = "none";
-  }
+  document.getElementById("botCheatCard").style.display = bots.length ? "block" : "none";
+  document.getElementById("botCheatList").innerHTML = bots.map(b =>
+    `• <b>${b.name}</b> (${b.currentTeam.toUpperCase()}): Catch <code>${b.catchCode}</code>${b.rescueCode ? ` · Rescue <code>${b.rescueCode}</code>` : ""}`
+  ).join("<br/>");
 }
 
 function submitCatchCode() {
   const now = nowServer();
-  if (now < catchLockoutUntil) {
-    showToast(`Locked for ${Math.ceil((catchLockoutUntil - now)/1000)}s`);
-    return;
-  }
+  if (now < catchLockoutUntil) { showToast(`Locked for ${Math.ceil((catchLockoutUntil - now)/1000)}s`); return; }
   const code = document.getElementById("catchCodeInput").value.trim();
-  if (code.length !== 4) { showToast("Enter a 4-digit Catch Code"); return; }
-
+  if (code.length !== 4) { showToast("Enter 4-digit Catch Code"); return; }
   const me = roomData.players[myPlayerId];
-  if (me.status === "jailed") { showToast("You're in Jail — get rescued first!"); return; }
+  if (me.status === "jailed") { showToast("You're Jailed!"); return; }
 
   const target = Object.values(roomData.players || {}).find(p => p.catchCode === code && p.status === "active");
   if (!target) {
     wrongCatchAttempts++;
-    if (wrongCatchAttempts >= 3) {
-      catchLockoutUntil = now + 30000;
-      wrongCatchAttempts = 0;
-      document.getElementById("catchLockoutMsg").textContent = "3 wrong tries — locked for 30 seconds.";
-    } else {
-      document.getElementById("catchLockoutMsg").textContent = `Invalid code (${wrongCatchAttempts}/3 attempts).`;
-    }
+    if (wrongCatchAttempts >= 3) { catchLockoutUntil = now + 30000; wrongCatchAttempts = 0; document.getElementById("catchLockoutMsg").textContent = "Locked 30s."; }
+    else document.getElementById("catchLockoutMsg").textContent = `Invalid code (${wrongCatchAttempts}/3).`;
     return;
   }
+  if (target.id === myPlayerId || target.currentTeam === me.currentTeam) { showToast("Same team!"); return; }
+  if ((target.immunityUntil || 0) > now) { showToast(`${target.name} has immunity!`); return; }
 
-  if (target.id === myPlayerId || target.currentTeam === me.currentTeam) {
-    showToast("Same team! You cannot tag your teammate.");
-    return;
-  }
-  if ((target.immunityUntil || 0) > now) {
-    showToast(`${target.name} still has spawn/rescue immunity!`);
-    return;
-  }
-
-  wrongCatchAttempts = 0;
-  document.getElementById("catchLockoutMsg").textContent = "";
+  wrongCatchAttempts = 0; document.getElementById("catchLockoutMsg").textContent = "";
   document.getElementById("catchCodeInput").value = "";
   pendingCatchTargetId = target.id;
 
-  const rule = roomData.config.catchRule;
-  if (rule === "jail_only") { resolveCatchDecision("jail"); return; }
-  if (rule === "flip_only") { resolveCatchDecision("flip"); return; }
+  if (roomData.config.mode === "infection" || roomData.config.catchRule === "flip_only") { resolveCatchDecision("flip"); return; }
+  if (roomData.config.catchRule === "jail_only") { resolveCatchDecision("jail"); return; }
 
-  // Show 2-Option Catch Decision Modal
-  const myTeam = me.currentTeam;
-  const flipsLeft = roomData.config.maxFlipsPerTeam - (roomData.flipsUsed?.[myTeam] || 0);
-  document.getElementById("catchChoiceDesc").textContent = `You tagged ${target.name}! Choose what happens next:`;
+  const flipsLeft = roomData.config.maxFlipsPerTeam - (roomData.flipsUsed?.[me.currentTeam] || 0);
+  document.getElementById("catchChoiceDesc").textContent = `You tagged ${target.isVip ? "👑 VIP " : ""}${target.name}!`;
   const flipBtn = document.getElementById("btnDecisionFlip");
-  if (flipsLeft <= 0) {
-    flipBtn.disabled = true; flipBtn.style.opacity = "0.45";
-    document.getElementById("flipOptionSub").textContent = "Flip cap reached";
-  } else {
-    flipBtn.disabled = false; flipBtn.style.opacity = "1";
-    document.getElementById("flipOptionSub").textContent = `${flipsLeft} flip(s) left`;
-  }
+  flipBtn.disabled = flipsLeft <= 0;
+  document.getElementById("flipOptionSub").textContent = flipsLeft <= 0 ? "Flip cap reached" : `${flipsLeft} flip(s) left`;
   document.getElementById("catchChoiceModal").classList.add("open");
 }
 
@@ -1777,26 +1990,36 @@ function resolveCatchDecision(choice) {
   const me = roomData.players[myPlayerId];
   const target = roomData.players[pendingCatchTargetId];
   if (!me || !target) return;
+  const now = nowServer();
+  const mult = (roomData.chaosEvent?.id === "DOUBLE_BOUNTY" && now < roomData.chaosEvent.endsAt) ? 2 : 1;
+  const pts = (target.isVip ? 300 : 100) * mult;
 
-  const myTeam = me.currentTeam;
-  const newScore = (roomData.scores?.[myTeam] || 0) + 100;
-  updateRoomField(`scores/${myTeam}`, newScore);
+  updateRoomField(`scores/${me.currentTeam}`, (roomData.scores?.[me.currentTeam] || 0) + pts);
+  updateRoomField(`players/${myPlayerId}/stats/catches`, (me.stats?.catches || 0) + 1);
+
+  // Catching enemy VIP triggers free Jailbreak for catcher's team!
+  if (target.isVip) {
+    Object.values(roomData.players || {}).forEach(p => {
+      if (p.currentTeam === me.currentTeam && p.status === "jailed") {
+        updateRoomField(`players/${p.id}/status`, "active");
+        updateRoomField(`players/${p.id}/rescueCode`, "");
+        updateRoomField(`players/${p.id}/immunityUntil`, now + 60000);
+      }
+    });
+    pushEvent(`👑 VIP BOUNTY! ${me.name} caught ${target.name} (+${pts} pts + FREE JAILBREAK)!`);
+  }
 
   if (choice === "jail") {
-    const rCode = randOtp();
     updateRoomField(`players/${target.id}/status`, "jailed");
-    updateRoomField(`players/${target.id}/rescueCode`, rCode);
+    updateRoomField(`players/${target.id}/rescueCode`, randOtp());
     updateRoomField(`players/${target.id}/catchCode`, randOtp());
-    pushEvent(`🔒 ${me.name} caught ${target.name} and SENT THEM TO JAIL! (+100 ${myTeam.toUpperCase()})`);
-    showToast(`Sent ${target.name} to Jail!`);
+    pushEvent(`🔒 ${me.name} sent ${target.name} to JAIL (+${pts} pts)!`);
   } else {
-    const flipsUsed = (roomData.flipsUsed?.[myTeam] || 0) + 1;
-    updateRoomField(`flipsUsed/${myTeam}`, flipsUsed);
-    updateRoomField(`players/${target.id}/currentTeam`, myTeam);
+    updateRoomField(`flipsUsed/${me.currentTeam}`, (roomData.flipsUsed?.[me.currentTeam] || 0) + 1);
+    updateRoomField(`players/${target.id}/currentTeam`, me.currentTeam);
     updateRoomField(`players/${target.id}/catchCode`, randOtp());
-    updateRoomField(`players/${target.id}/immunityUntil`, nowServer() + 60000);
-    pushEvent(`🔄 ${me.name} caught ${target.name} and FLIPPED them to Team ${myTeam.toUpperCase()}! (60s reboot)`);
-    showToast(`${target.name} flipped to Team ${myTeam.toUpperCase()}!`);
+    updateRoomField(`players/${target.id}/immunityUntil`, now + 60000);
+    pushEvent(`🔄 ${me.name} FLIPPED ${target.name} to Team ${me.currentTeam.toUpperCase()}!`);
   }
   playBeep(960, 220);
   pendingCatchTargetId = null;
@@ -1805,23 +2028,22 @@ function resolveCatchDecision(choice) {
 
 function submitRescueCode() {
   const code = document.getElementById("rescueCodeInput").value.trim();
-  if (code.length !== 4) { showToast("Enter the 4-digit Rescue Code"); return; }
   const me = roomData.players[myPlayerId];
-  if (me.status === "jailed") { showToast("You're jailed too — wait for a free teammate!"); return; }
-
+  if (code.length !== 4 || me.status === "jailed") return;
   const prisoner = Object.values(roomData.players || {}).find(p => p.status === "jailed" && p.rescueCode === code);
-  if (!prisoner) { showToast("Invalid Rescue Code"); return; }
-  if (prisoner.currentTeam !== me.currentTeam) { showToast("Only teammates can rescue this player!"); return; }
+  if (!prisoner || prisoner.currentTeam !== me.currentTeam) { showToast("Invalid Rescue Code"); return; }
 
+  const now = nowServer();
+  const mult = (roomData.chaosEvent?.id === "DOUBLE_BOUNTY" && now < roomData.chaosEvent.endsAt) ? 2 : 1;
   document.getElementById("rescueCodeInput").value = "";
   updateRoomField(`players/${prisoner.id}/status`, "active");
   updateRoomField(`players/${prisoner.id}/rescueCode`, "");
   updateRoomField(`players/${prisoner.id}/catchCode`, randOtp());
-  updateRoomField(`players/${prisoner.id}/immunityUntil`, nowServer() + 60000);
-  updateRoomField(`scores/${me.currentTeam}`, (roomData.scores?.[me.currentTeam] || 0) + 50);
-  pushEvent(`🔓 JAILBREAK! ${me.name} rescued ${prisoner.name}! (60s immunity)`);
+  updateRoomField(`players/${prisoner.id}/immunityUntil`, now + 60000);
+  updateRoomField(`scores/${me.currentTeam}`, (roomData.scores?.[me.currentTeam] || 0) + 50 * mult);
+  updateRoomField(`players/${myPlayerId}/stats/rescues`, (me.stats?.rescues || 0) + 1);
+  pushEvent(`🔓 JAILBREAK! ${me.name} rescued ${prisoner.name}!`);
   playBeep(1040, 200);
-  showToast(`Rescued ${prisoner.name}!`);
 }
 
 function checkEliminationWin() {
@@ -1829,13 +2051,11 @@ function checkEliminationWin() {
   const activeRed = players.filter(p => p.currentTeam === "red" && p.status === "active").length;
   const activeBlue = players.filter(p => p.currentTeam === "blue" && p.status === "active").length;
   if (activeRed === 0 || activeBlue === 0) {
-    const winner = activeRed > 0 ? "RED" : "BLUE";
-    pushEvent(`🏆 All opposing players captured! Team ${winner} wins!`);
+    pushEvent(`🏆 All opponents captured! Team ${activeRed > 0 ? "RED" : "BLUE"} wins!`);
     updateRoomField("status", "ended");
   }
 }
 
-// ==================== FEED, SOS & HOST LIVE CONTROLS ====================
 function renderFeedTab(data) {
   document.getElementById("scoreRedBig").textContent = data.scores?.red || 0;
   document.getElementById("scoreBlueBig").textContent = data.scores?.blue || 0;
@@ -1848,91 +2068,137 @@ function renderFeedTab(data) {
     const dt = new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return `<div style="padding:6px 0; border-bottom:1px solid var(--border);"><span style="color:var(--muted);font-size:11px;">${dt}</span> · ${e.msg}</div>`;
   }).join("");
-
-  const me = data.players?.[myPlayerId];
-  document.getElementById("sosBtnText").textContent = me?.status === "sos" ? "TAP TO CANCEL SOS & RESUME" : "HOLD 1.5s FOR EMERGENCY SOS";
+  document.getElementById("sosBtnText").textContent = data.players?.[myPlayerId]?.status === "sos" ? "TAP TO CANCEL SOS" : "HOLD 1.5s FOR EMERGENCY SOS";
 }
 
 function startSosHold() {
   const me = roomData?.players?.[myPlayerId];
-  if (me?.status === "sos") {
-    updateRoomField(`players/${myPlayerId}/status`, "active");
-    pushEvent(`✅ ${me.name} cleared SOS and returned to normal.`);
-    showToast("SOS Cleared");
-    return;
-  }
+  if (me?.status === "sos") { updateRoomField(`players/${myPlayerId}/status`, "active"); pushEvent(`✅ ${me.name} cleared SOS.`); return; }
   sosProgress = 0;
   sosInterval = setInterval(() => {
     sosProgress += 5;
     document.getElementById("sosFill").style.width = Math.min(100, sosProgress) + "%";
-    if (sosProgress >= 100) {
-      cancelSosHold();
-      triggerSosNow();
-    }
+    if (sosProgress >= 100) { cancelSosHold(); triggerSosNow(); }
   }, 75);
 }
-function cancelSosHold() {
-  if (sosInterval) { clearInterval(sosInterval); sosInterval = null; }
-  sosProgress = 0;
-  document.getElementById("sosFill").style.width = "0%";
-}
+function cancelSosHold() { if (sosInterval) clearInterval(sosInterval); sosInterval = null; sosProgress = 0; document.getElementById("sosFill").style.width = "0%"; }
 function triggerSosNow() {
   const me = roomData?.players?.[myPlayerId];
   if (!me) return;
   updateRoomField(`players/${myPlayerId}/status`, "sos");
-  if (myGps.lat) updateRoomField(`players/${myPlayerId}/pingLoc`, { lat: myGps.lat, lng: myGps.lng, accuracy: myGps.accuracy || 15, ts: nowServer() });
-  pushEvent(`🚨 EMERGENCY SOS triggered by ${me.name}! Live location broadcast to ALL players.`);
+  if (myGps.lat) updateRoomField(`players/${myPlayerId}/pingLoc`, { lat: myGps.lat, lng: myGps.lng, accuracy: 15, ts: nowServer() });
+  pushEvent(`🚨 EMERGENCY SOS by ${me.name}!`);
   playBeep(440, 500);
 }
 
+// ==================== HOST LIVE CONTROLS ====================
 function openHostDrawer() { document.getElementById("hostDrawerModal").classList.add("open"); }
-function hostForcePulseNow() {
-  hostTriggerPulseCycle();
-  closeModal("hostDrawerModal");
-  showToast("Global Radar Pulse sent!");
-}
-function hostShrinkZoneNext() {
+function hostForcePulseNow() { hostTriggerPulseCycle(); closeModal("hostDrawerModal"); showToast("Global Pulse sent!"); }
+function hostShrinkZoneNext(silent = false) {
   const c = roomData.config;
   const stage = (c.shrinkStage || 0) + 1;
-  const factors = [1, 0.7, 0.45, 0.25];
-  const f = factors[Math.min(stage, factors.length - 1)];
-  const newR = Math.max(60, Math.round(c.zoneRadiusM * f));
-  // Shift center gradually toward Host's chosen finalCenter
+  const factors = [1, 0.72, 0.45, 0.25];
+  const newR = Math.max(60, Math.round(c.zoneRadiusM * factors[Math.min(stage, 3)]));
   const fc = c.finalCenter || c.zoneCenter;
   const t = Math.min(1, stage / 3);
-  const newCenter = {
-    lat: c.zoneCenter.lat + (fc.lat - c.zoneCenter.lat) * t,
-    lng: c.zoneCenter.lng + (fc.lng - c.zoneCenter.lng) * t
-  };
   updateRoomField("config/shrinkStage", stage);
   updateRoomField("config/currentRadiusM", newR);
-  updateRoomField("config/zoneCenter", newCenter);
-  pushEvent(`⭕ Safe Zone shrunk to ${newR}m! Stay inside the green circle.`);
-  closeModal("hostDrawerModal");
+  updateRoomField("config/zoneCenter", {
+    lat: c.zoneCenter.lat + (fc.lat - c.zoneCenter.lat) * t,
+    lng: c.zoneCenter.lng + (fc.lng - c.zoneCenter.lng) * t
+  });
+  pushEvent(`⭕ Safe Zone shrunk to ${newR}m!`);
+  if (!silent) closeModal("hostDrawerModal");
 }
 function hostMoveCircleToMyGps() {
-  if (!myGps.lat) { showToast("GPS not locked yet"); return; }
+  if (!myGps.lat) { showToast("GPS not locked"); return; }
   updateRoomField("config/zoneCenter", { lat: myGps.lat, lng: myGps.lng });
-  pushEvent("📍 Host updated the Play Circle center.");
+  pushEvent("📍 Host moved Play Circle.");
   closeModal("hostDrawerModal");
 }
 function hostTogglePause() {
   const next = roomData.status === "paused" ? "active" : "paused";
   updateRoomField("status", next);
-  pushEvent(next === "paused" ? "⏸ Host PAUSED the match." : "▶ Host RESUMED the match.");
+  pushEvent(next === "paused" ? "⏸ Match PAUSED." : "▶ Match RESUMED.");
   closeModal("hostDrawerModal");
 }
-function hostEndMatch() {
-  updateRoomField("status", "ended");
-  pushEvent("🏁 Match ended by Host.");
-  closeModal("hostDrawerModal");
-}
+function hostEndMatch() { updateRoomField("status", "ended"); pushEvent("🏁 Match ended."); closeModal("hostDrawerModal"); }
 
+// ==================== MVP AWARDS & REAL GPS BATTLE REPLAY ====================
 function showMatchEnded(data) {
   const r = data.scores?.red || 0, b = data.scores?.blue || 0;
   document.getElementById("endWinnerTitle").textContent = r > b ? "TEAM RED WINS!" : (b > r ? "TEAM BLUE WINS!" : "DRAW MATCH!");
-  document.getElementById("endWinnerStats").textContent = `Final Score — Team Red: ${r} pts · Team Blue: ${b} pts`;
+  document.getElementById("endWinnerStats").textContent = `Team Red: ${r} pts · Team Blue: ${b} pts`;
+
+  const players = Object.values(data.players || {});
+  const topBy = fn => [...players].sort((a, b) => fn(b) - fn(a))[0];
+  const hunter = topBy(p => p.stats?.catches || 0);
+  const rescuer = topBy(p => p.stats?.rescues || 0);
+  const trickster = topBy(p => p.stats?.decoys || 0);
+  const runner = topBy(p => p.stats?.distM || 0);
+
+  document.getElementById("mvpAwardsList").innerHTML = `
+    <div class="award-row"><span>🐺 <b>Apex Hunter</b></span><span>${hunter?.name || "-"} (${hunter?.stats?.catches || 0} tags)</span></div>
+    <div class="award-row"><span>🔓 <b>Prison Break</b></span><span>${rescuer?.name || "-"} (${rescuer?.stats?.rescues || 0} rescues)</span></div>
+    <div class="award-row"><span>🎭 <b>Trickster</b></span><span>${trickster?.name || "-"} (${trickster?.stats?.decoys || 0} decoys)</span></div>
+    <div class="award-row"><span>🏃 <b>Marathoner</b></span><span>${runner?.name || "-"} (${runner?.stats?.distM || 0}m)</span></div>
+  `;
+
+  const frames = Object.values(data.replay || {}).sort((a, b) => a.ts - b.ts);
+  const scrubber = document.getElementById("replayScrubber");
+  scrubber.max = Math.max(0, frames.length - 1);
+  scrubber.value = 0;
+  drawReplayFrame(0);
   document.getElementById("matchEndModal").classList.add("open");
+}
+
+function drawReplayFrame(idx) {
+  const frames = Object.values(roomData?.replay || {}).sort((a, b) => a.ts - b.ts);
+  const canvas = document.getElementById("replayCanvas");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!frames.length) {
+    ctx.fillStyle = "#94A3B8"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Play at least 1 radar pulse to record replay", 170, 110);
+    return;
+  }
+  const f = frames[Math.min(idx, frames.length - 1)];
+  document.getElementById("replayFrameLabel").textContent = `Pulse ${idx + 1} / ${frames.length}`;
+
+  const baseR = roomData.config.zoneRadiusM || 500;
+  const scale = 92 / baseR;
+  const cx = 170, cy = 110;
+
+  // Draw Play Circle
+  ctx.strokeStyle = "#10B981"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, Math.max(18, f.radiusM * scale), 0, Math.PI * 2); ctx.stroke();
+
+  // Draw Real Player Positions for this pulse
+  (f.pts || []).forEach(pt => {
+    const dx = (pt.lng - f.center.lng) * 111320 * Math.cos(f.center.lat * Math.PI / 180) * scale;
+    const dy = -(pt.lat - f.center.lat) * 111320 * scale;
+    ctx.fillStyle = pt.team === "red" ? "#EF4444" : "#38BDF8";
+    ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#F8FAFC"; ctx.font = "9px sans-serif"; ctx.fillText(pt.name.slice(0, 6), cx + dx + 6, cy + dy + 3);
+  });
+}
+
+function toggleReplayPlayback() {
+  if (replayTimer) { stopReplayPlayback(); return; }
+  const scrubber = document.getElementById("replayScrubber");
+  document.getElementById("btnReplayPlay").textContent = "⏸ Pause Replay";
+  replayTimer = setInterval(() => {
+    let v = Number(scrubber.value) + 1;
+    if (v > Number(scrubber.max)) v = 0;
+    scrubber.value = String(v);
+    drawReplayFrame(v);
+  }, 650);
+}
+function stopReplayPlayback() {
+  if (replayTimer) clearInterval(replayTimer);
+  replayTimer = null;
+  const b = document.getElementById("btnReplayPlay");
+  if (b) b.textContent = "▶ Play Battle Replay";
 }
 
 function switchGameTab(tab, btn) {
@@ -1943,13 +2209,12 @@ function switchGameTab(tab, btn) {
   if (tab === "map" && gameMap) setTimeout(() => gameMap.invalidateSize(), 60);
 }
 
-function leaveRoomConfirm() {
-  if (confirm("Leave this room?")) leaveRoomImmediate();
-}
+function leaveRoomConfirm() { if (confirm("Leave this room?")) leaveRoomImmediate(); }
 function leaveRoomImmediate() {
   if (roomListenerRef) { roomListenerRef.off(); roomListenerRef = null; }
   if (gameTickTimer) clearInterval(gameTickTimer);
   if (botMoveTimer) clearInterval(botMoveTimer);
+  document.getElementById("dangerVignette").classList.remove("active");
   myRoomCode = null; roomData = null; isHost = false;
   clearSavedSession();
   showScreen("scr-home");
@@ -1957,6 +2222,5 @@ function leaveRoomImmediate() {
 
 initApp();
 </script>
-<script src="v2-engine.js"></script>
 </body>
 </html>
